@@ -186,7 +186,13 @@
     });
 
     this.obstacles = (this.level.obstacles || []).map(function (o) {
-      return { x: o.x, y: o.y, width: o.width, height: o.height };
+      return {
+        x: o.x,
+        y: o.y,
+        width: o.width,
+        height: o.height,
+        kind: o.kind || 'tangled_warp'
+      };
     });
 
     if (!opts.preserveScore) {

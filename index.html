@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Phase 2 — Responsive Canvas Setup</title>
+  <title>Loom Chronograph — Tapestry Loft</title>
   <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
   <div id="app" class="app-shell">
     <!-- Full-viewport 2D Canvas Stage -->
@@ -17,8 +19,8 @@
     <header class="hud" aria-label="Game status bar">
       <div class="hud-group hud-brand">
         <span class="brand-dot" aria-hidden="true"></span>
-        <span class="brand-title">Project Skeleton</span>
-        <span class="phase-badge">Phase 2</span>
+        <span class="brand-title">Loom Chronograph</span>
+        <span class="phase-badge">Phase 3</span>
       </div>
 
       <div class="hud-group hud-stats" aria-live="polite">
@@ -52,14 +54,33 @@
     <!-- Centered State Overlays -->
     <div class="overlay-layer">
       <!-- Menu Overlay -->
-      <section id="overlay-menu" class="overlay is-visible" role="dialog" aria-modal="false" aria-labelledby="menu-title">
+      <section id="overlay-menu" class="overlay is-visible" role="dialog" aria-modal="false"
+        aria-labelledby="menu-title">
         <div class="overlay-card">
-          <p class="eyebrow">Vanilla HTML &middot; CSS &middot; JS</p>
-          <h1 id="menu-title">Canvas Setup</h1>
+          <p class="eyebrow">Tapestry Loft Theme &amp; Palette</p>
+          <h1 id="menu-title">Loom Chronograph</h1>
           <p class="overlay-copy">
-            Full-viewport responsive 2D canvas with crisp <strong>devicePixelRatio</strong>
-            scaling, centered room framing, and a fixed-timestep loop with <strong>dt</strong> clamping.
+            Warm walnut timber framing, woven unbleached linen bed, color-coded
+            dyed chutes, brass relay beat rings, and tangled warp hazards.
           </p>
+          <div class="palette-legend" aria-label="Tapestry palette legend">
+            <span class="legend-item">
+              <span class="swatch swatch-left" aria-hidden="true"></span>
+              Left Chute
+            </span>
+            <span class="legend-item">
+              <span class="swatch swatch-right" aria-hidden="true"></span>
+              Right Chute
+            </span>
+            <span class="legend-item">
+              <span class="swatch swatch-beat" aria-hidden="true"></span>
+              Relay Beat Ring
+            </span>
+            <span class="legend-item">
+              <span class="swatch swatch-hazard" aria-hidden="true"></span>
+              Tangled Warp
+            </span>
+          </div>
           <div class="level-picker" role="group" aria-label="Select starting level">
             <span class="level-picker-label">Start Level:</span>
             <div id="level-buttons" class="level-buttons"></div>
@@ -85,11 +106,12 @@
       </section>
 
       <!-- Level Complete Overlay -->
-      <section id="overlay-complete" class="overlay" role="dialog" aria-modal="false" aria-labelledby="complete-title" hidden>
+      <section id="overlay-complete" class="overlay" role="dialog" aria-modal="false" aria-labelledby="complete-title"
+        hidden>
         <div class="overlay-card">
           <p class="eyebrow">Objective Cleared</p>
           <h2 id="complete-title">Level Complete</h2>
-          <p id="complete-summary" class="overlay-copy">All skeleton markers collected.</p>
+          <p id="complete-summary" class="overlay-copy">All relay beat rings cleared.</p>
           <div class="overlay-actions">
             <button id="btn-next-level" class="btn btn-primary" type="button">Next Level</button>
             <button id="btn-replay-level" class="btn btn-secondary" type="button">Replay</button>
@@ -98,7 +120,8 @@
       </section>
 
       <!-- Game Over Overlay -->
-      <section id="overlay-gameover" class="overlay" role="dialog" aria-modal="false" aria-labelledby="gameover-title" hidden>
+      <section id="overlay-gameover" class="overlay" role="dialog" aria-modal="false" aria-labelledby="gameover-title"
+        hidden>
         <div class="overlay-card">
           <p class="eyebrow">Run Ended</p>
           <h2 id="gameover-title">Game Over</h2>
@@ -131,4 +154,5 @@
   <script src="js/engine.js"></script>
   <script src="js/main.js"></script>
 </body>
+
 </html>
