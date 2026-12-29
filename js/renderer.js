@@ -741,6 +741,24 @@
     ctx.fillText(chute.label || (isLeft ? 'LEFT CHUTE' : 'RIGHT CHUTE'), 0, 0);
     ctx.restore();
 
+    // Distinct accessible shape symbol (▲ for Chute A, ◆ for Chute B).
+    ctx.fillStyle = dye.ink;
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    if (isLeft) {
+      ctx.moveTo(x + cw * 0.5, y + 26);
+      ctx.lineTo(x + cw * 0.5 - 6, y + 36);
+      ctx.lineTo(x + cw * 0.5 + 6, y + 36);
+    } else {
+      ctx.moveTo(x + cw * 0.5, y + 25);
+      ctx.lineTo(x + cw * 0.5 + 6, y + 31);
+      ctx.lineTo(x + cw * 0.5, y + 37);
+      ctx.lineTo(x + cw * 0.5 - 6, y + 31);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
     // Small brass eyelets at chute corners.
     var pts = [
       [x + 10, y + 16],
@@ -938,6 +956,13 @@
       ctx.beginPath();
       ctx.arc(0, 0, m.radius * 0.36, 0, Math.PI * 2);
       ctx.fill();
+
+      // Accessible chute symbol badge on each relay ('A' or 'B').
+      ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.fillStyle = pal.linen.ink;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(m.chute === 'B' ? 'B' : 'A', 0, m.radius * 1.95);
 
       ctx.restore();
     }

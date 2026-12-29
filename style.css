@@ -557,14 +557,14 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.34rem 0.85rem;
+  padding: 0.38rem 0.95rem;
   border-radius: 999px;
-  background: rgba(28, 19, 13, 0.88);
-  border: 1px solid rgba(216, 164, 65, 0.44);
-  box-shadow: 0 10px 26px rgba(10, 5, 2, 0.55);
+  background: rgba(20, 13, 8, 0.94);
+  border: 1.5px solid rgba(236, 199, 111, 0.72);
+  box-shadow: 0 10px 28px rgba(10, 5, 2, 0.65), 0 0 16px rgba(216, 164, 65, 0.18);
   backdrop-filter: blur(8px);
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   pointer-events: none;
 }
 
@@ -579,9 +579,9 @@ body {
 
 .command-text {
   min-width: 7ch;
-  color: var(--text-primary);
-  letter-spacing: 0.08em;
-  font-weight: 600;
+  color: #fff6dc;
+  letter-spacing: 0.09em;
+  font-weight: 700;
 }
 
 .command-text.is-empty {
