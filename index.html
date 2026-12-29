@@ -20,7 +20,7 @@
       <div class="hud-group hud-brand">
         <span class="brand-dot" aria-hidden="true"></span>
         <span class="brand-title">Loom Chronograph</span>
-        <span class="phase-badge">Phase 5</span>
+        <span class="phase-badge">Phase 6</span>
       </div>
 
       <div class="hud-group hud-stats" aria-live="polite">
@@ -147,6 +147,14 @@
           </div>
         </div>
       </section>
+    </div>
+
+    <!-- Floating Command Buffer Bar (active play) -->
+    <div id="command-bar" class="command-bar" aria-live="polite" hidden>
+      <span class="command-prompt">&gt;</span>
+      <span id="command-text" class="command-text is-empty">TYPE...</span>
+      <span id="command-lock" class="command-lock" hidden>LOCKED</span>
+      <span id="command-focus" class="command-focus">NO FOCUS</span>
     </div>
 
     <!-- Floating Footer Hints -->

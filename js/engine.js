@@ -121,11 +121,21 @@
 
     this.keys = {};
     this.pointer = { x: this.world.width * 0.5, y: this.world.height * 0.5, active: false };
+    this.inputBuffer = {
+      text: '',
+      maxLength: 16,
+      locked: false,
+      lockTimer: 0,
+      lastCommand: '',
+      lastSubmittedAt: null,
+      focus: null
+    };
 
     this._boundLoop = this.loop.bind(this);
     this._boundKeyDown = this.handleKeyDown.bind(this);
     this._boundKeyUp = this.handleKeyUp.bind(this);
     this._boundPointerMove = this.handlePointerMove.bind(this);
+    this._boundPointerDown = this.handlePointerDown.bind(this);
     this._boundResize = this.handleResize.bind(this);
     this._boundVisibilityChange = this.handleVisibilityChange.bind(this);
     this._boundBlur = this.clearKeys.bind(this);
@@ -150,6 +160,7 @@
     }
     if (this.renderer && this.renderer.canvas) {
       this.renderer.canvas.addEventListener('pointermove', this._boundPointerMove);
+      this.renderer.canvas.addEventListener('pointerdown', this._boundPointerDown);
     }
   };
 
@@ -167,6 +178,7 @@
     }
     if (this.renderer && this.renderer.canvas) {
       this.renderer.canvas.removeEventListener('pointermove', this._boundPointerMove);
+      this.renderer.canvas.removeEventListener('pointerdown', this._boundPointerDown);
     }
     if (this.renderer && typeof this.renderer.destroy === 'function') {
       this.renderer.destroy();
@@ -212,6 +224,131 @@
     this.pointer.x = pos.x;
     this.pointer.y = pos.y;
     this.pointer.active = true;
+  };
+
+  Engine.prototype.handlePointerDown = function (event) {
+    if (!this.renderer) return;
+    var pos = this.renderer.screenToWorld(event.clientX, event.clientY);
+    this.pointer.x = pos.x;
+    this.pointer.y = pos.y;
+    this.pointer.active = true;
+    this.focusAtWorldPoint(pos.x, pos.y);
+  };
+
+  Engine.prototype.focusAtWorldPoint = function (wx, wy) {
+    // 1. Check nearby relays first (prefer unsynced relays within generous focus radius).
+    var bestRelay = null;
+    var bestDistSq = Infinity;
+    for (var i = 0; i < this.relays.length; i += 1) {
+      var r = this.relays[i];
+      var hitR = (r.radius || 12) + 36;
+      var dx = wx - r.x;
+      var dy = wy - r.y;
+      var dSq = dx * dx + dy * dy;
+      if (dSq <= hitR * hitR) {
+        var score = r.synced ? dSq + 10000 : dSq;
+        if (score < bestDistSq) {
+          bestDistSq = score;
+          bestRelay = r;
+        }
+      }
+    }
+
+    if (bestRelay) {
+      this.inputBuffer.focus = {
+        type: 'relay',
+        id: bestRelay.id,
+        beatIndex: bestRelay.beatIndex,
+        chute: bestRelay.chute,
+        label: 'RELAY ' + bestRelay.beatIndex,
+        x: bestRelay.x,
+        y: bestRelay.y,
+        radius: bestRelay.radius || 12
+      };
+      if (this.audio) this.audio.playClick();
+      this.emitHud();
+      return this.inputBuffer.focus;
+    }
+
+    // 2. Check left / right chutes (with forgiving margin).
+    var chutes = this.world.chutes || {};
+    var sides = [
+      { key: 'left', data: chutes.left, label: 'CHUTE A' },
+      { key: 'right', data: chutes.right, label: 'CHUTE B' }
+    ];
+    for (var s = 0; s < sides.length; s += 1) {
+      var c = sides[s].data;
+      if (!c) continue;
+      var pad = 16;
+      if (
+        wx >= c.x - pad &&
+        wx <= c.x + c.width + pad &&
+        wy >= c.y - pad &&
+        wy <= c.y + c.height + pad
+      ) {
+        this.inputBuffer.focus = {
+          type: 'chute',
+          id: c.id,
+          side: sides[s].key,
+          label: sides[s].label,
+          x: c.x,
+          y: c.y,
+          width: c.width,
+          height: c.height
+        };
+        if (this.audio) this.audio.playClick();
+        this.emitHud();
+        return this.inputBuffer.focus;
+      }
+    }
+
+    // 3. Clicking empty linen clears focus.
+    if (this.inputBuffer.focus !== null) {
+      this.inputBuffer.focus = null;
+      this.emitHud();
+    }
+    return null;
+  };
+
+  Engine.prototype.pushBufferChar = function (rawChar) {
+    if (!isPlayingState(this.state)) return false;
+    if (this.inputBuffer.locked) return false;
+    if (typeof rawChar !== 'string' || rawChar.length !== 1) return false;
+    var normalized = rawChar.toUpperCase();
+    if (!/^[A-Z0-9 _-]$/.test(normalized)) return false;
+    if (this.inputBuffer.text.length >= this.inputBuffer.maxLength) return false;
+    this.inputBuffer.text += normalized;
+    this.emitHud();
+    return true;
+  };
+
+  Engine.prototype.backspaceBuffer = function () {
+    if (this.inputBuffer.locked || this.inputBuffer.text.length === 0) return false;
+    this.inputBuffer.text = this.inputBuffer.text.slice(0, -1);
+    this.emitHud();
+    return true;
+  };
+
+  Engine.prototype.clearBuffer = function () {
+    if (this.inputBuffer.text.length === 0) return false;
+    this.inputBuffer.text = '';
+    this.emitHud();
+    return true;
+  };
+
+  Engine.prototype.submitBuffer = function () {
+    if (!isPlayingState(this.state)) return false;
+    if (this.inputBuffer.locked) return false;
+    var cmd = this.inputBuffer.text.trim();
+    if (!cmd) return false;
+    this.inputBuffer.lastCommand = cmd;
+    this.inputBuffer.lastSubmittedAt = this.time;
+    this.inputBuffer.text = '';
+    this.inputBuffer.locked = true;
+    this.inputBuffer.lockTimer = 0.25;
+    if (this.audio) this.audio.playClick();
+    this.emitHud();
+    return true;
   };
 
   Engine.prototype.handleResize = function () {
@@ -270,6 +407,11 @@
       // Clear held inputs on any state change involving non-playing screens.
       if (!isPlayingState(nextState) || !isPlayingState(fromState)) {
         this.clearKeys();
+        if (this.inputBuffer) {
+          this.inputBuffer.text = '';
+          this.inputBuffer.locked = false;
+          this.inputBuffer.lockTimer = 0;
+        }
       }
 
       // Initialize intro timer only on fresh entry (not when resuming from PAUSED).
@@ -501,7 +643,8 @@
       markers: this.markers,
       remainingMarkers: this.getRemainingMarkers(),
       obstacles: this.obstacles,
-      pointer: this.pointer
+      pointer: this.pointer,
+      inputBuffer: this.inputBuffer
     };
   };
 
@@ -533,6 +676,15 @@
     }
 
     if (!isPlayingState(this.state)) return;
+
+    // Tick active command lock timer.
+    if (this.inputBuffer && this.inputBuffer.lockTimer > 0) {
+      this.inputBuffer.lockTimer = Math.max(0, this.inputBuffer.lockTimer - dt);
+      if (this.inputBuffer.lockTimer === 0 && this.inputBuffer.locked) {
+        this.inputBuffer.locked = false;
+        this.emitHud();
+      }
+    }
 
     // Advance split lap-hand chronograph phase.
     if (this.lapHand && this.lapHand.running) {

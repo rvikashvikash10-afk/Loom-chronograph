@@ -19,6 +19,10 @@
     var hudScore = document.getElementById('hud-score');
     var hudState = document.getElementById('hud-state');
     var footerLevelName = document.getElementById('footer-level-name');
+    var commandBar = document.getElementById('command-bar');
+    var commandText = document.getElementById('command-text');
+    var commandLock = document.getElementById('command-lock');
+    var commandFocus = document.getElementById('command-focus');
 
     var btnDebug = document.getElementById('btn-debug');
     var btnMute = document.getElementById('btn-mute');
@@ -114,6 +118,17 @@
       hudState.textContent = snapshot.state;
       footerLevelName.textContent = snapshot.level ? snapshot.level.name : 'Ready';
       updateLevelChips(snapshot.levelIndex);
+
+      if (commandBar && snapshot.inputBuffer) {
+        var inPlay = snapshot.state === S.PLAYING_L1 || snapshot.state === S.PLAYING_L2;
+        commandBar.hidden = !inPlay;
+        commandText.textContent = snapshot.inputBuffer.text || 'TYPE...';
+        commandText.classList.toggle('is-empty', !snapshot.inputBuffer.text);
+        commandLock.hidden = !snapshot.inputBuffer.locked;
+        commandFocus.textContent = snapshot.inputBuffer.focus
+          ? 'FOCUS: ' + snapshot.inputBuffer.focus.label
+          : 'NO FOCUS';
+      }
     }
 
     function updateStateUi(snapshot) {
@@ -234,19 +249,63 @@
       syncDebugButton(enabled);
     });
 
-    // Global keyboard shortcuts respecting transition locks.
+    // Global keyboard shortcuts & typing buffer capture respecting transition locks.
     root.addEventListener('keydown', function (event) {
+      var inPlay = engine.state === S.PLAYING_L1 || engine.state === S.PLAYING_L2;
+
+      if (event.code === 'Backspace' && inPlay) {
+        event.preventDefault();
+        engine.backspaceBuffer();
+        return;
+      }
+
+      if (event.code === 'Escape') {
+        if (inPlay && engine.inputBuffer && engine.inputBuffer.text.length > 0) {
+          event.preventDefault();
+          engine.clearBuffer();
+          return;
+        }
+        if (!event.repeat) {
+          engine.togglePause();
+        }
+        return;
+      }
+
+      if (event.code === 'Enter' && inPlay && engine.inputBuffer && engine.inputBuffer.text.length > 0) {
+        event.preventDefault();
+        engine.submitBuffer();
+        return;
+      }
+
+      // Clean printable character capture (normalized to uppercase inside engine).
+      if (
+        inPlay &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        event.key &&
+        event.key.length === 1 &&
+        event.code !== 'Space'
+      ) {
+        if (engine.pushBufferChar(event.key)) {
+          return;
+        }
+      }
+
       if (event.repeat) return;
 
       switch (event.code) {
         case 'KeyP':
-        case 'Escape':
-          engine.togglePause();
+          if (!inPlay || !engine.inputBuffer || engine.inputBuffer.text.length === 0) {
+            engine.togglePause();
+          }
           break;
         case 'KeyM':
-          Game.Audio.unlock();
-          Game.Audio.toggleMute();
-          syncMuteButton();
+          if (!inPlay || !engine.inputBuffer || engine.inputBuffer.text.length === 0) {
+            Game.Audio.unlock();
+            Game.Audio.toggleMute();
+            syncMuteButton();
+          }
           break;
         case 'KeyR':
           if (

@@ -351,6 +351,10 @@
       this.drawRelayBeatRings(ctx, snapshot.markers, snapshot.time, pal);
     }
 
+    if (snapshot.inputBuffer && snapshot.inputBuffer.focus) {
+      this.drawFocusHighlight(ctx, snapshot.inputBuffer.focus, snapshot.time, pal);
+    }
+
     if (snapshot.player) {
       var renderPlayer = {
         x: typeof snapshot.player.prevX === 'number'
@@ -975,6 +979,34 @@
     ctx.fillRect(0, h - 14, w, 14);
   };
 
+  Renderer.prototype.drawFocusHighlight = function (ctx, focus, time, pal) {
+    var pulse = 1 + Math.sin(time * 5.2) * 0.08;
+    ctx.save();
+    if (focus.type === 'relay') {
+      var r = (focus.radius || 12) * 2.15 * pulse;
+      ctx.strokeStyle = pal.brass.cream;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(focus.x, focus.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = pal.brass.dark;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(focus.x, focus.y, r + 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (focus.type === 'chute') {
+      var dye = focus.side === 'right' ? pal.rightChute : pal.leftChute;
+      ctx.strokeStyle = dye.bright;
+      ctx.lineWidth = 3.5;
+      ctx.globalAlpha = 0.85 + Math.sin(time * 4) * 0.15;
+      ctx.strokeRect(focus.x - 3, focus.y - 3, focus.width + 6, focus.height + 6);
+    }
+    ctx.restore();
+  };
+
   Renderer.prototype.drawDebugOverlay = function (ctx, snapshot) {
     var vp = this.viewport;
     var frame = this.frame;
@@ -995,6 +1027,7 @@
       'SHUTTLE  : (' + Math.round(snapshot.player.x) + ',' + Math.round(snapshot.player.y) + ')  rings=' + snapshot.remainingMarkers + '/' + snapshot.markers.length,
       'LAP HAND : φ=' + ((snapshot.lapHand && snapshot.lapHand.phase) || 0).toFixed(2) + '  split=' + ((snapshot.lapHand && snapshot.lapHand.splitOffset) || 0).toFixed(2) + '  laps=' + ((snapshot.lapHand && snapshot.lapHand.lapCount) || 0),
       'CHUTES   : A=' + ((snapshot.chuteThroughput && snapshot.chuteThroughput.chuteA) || 0) + '  B=' + ((snapshot.chuteThroughput && snapshot.chuteThroughput.chuteB) || 0) + '  Δ=' + ((snapshot.chuteThroughput && snapshot.chuteThroughput.balanceDelta) || 0) + '  wefts=' + ((snapshot.shuttleWefts && snapshot.shuttleWefts.length) || 0),
+      'BUFFER   : "' + ((snapshot.inputBuffer && snapshot.inputBuffer.text) || '') + '"' + (snapshot.inputBuffer && snapshot.inputBuffer.locked ? ' [CMD LOCK]' : '') + (snapshot.inputBuffer && snapshot.inputBuffer.focus ? '  focus=' + snapshot.inputBuffer.focus.label : ''),
       'TEST FSM : [F7] Win  [F8] Lose  (active play)'
     ];
 
