@@ -505,6 +505,9 @@
 
     if (this.audio) this.audio.playPickup();
     this.spawnSyncSparks(relay.x, relay.y, relay.chute === 'B' ? '#d16a52' : '#e8c46e');
+    if (this.inputBuffer.focus && this.inputBuffer.focus.type === 'relay' && this.inputBuffer.focus.id === relay.id) {
+      this.inputBuffer.focus = null;
+    }
     if (this.getRemainingMarkers() === 0 && this.relays.length > 0) {
       this.nextLevel();
     }
