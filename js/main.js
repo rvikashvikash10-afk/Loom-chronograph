@@ -204,12 +204,15 @@
         pauseCopy.textContent =
           'Paused during ' + (snapshot.previousState || 'play') + '. Press P, Esc, or Resume to continue.';
       } else if (snapshot.state === S.WIN) {
+        var ws = snapshot.winSummary || {};
         winSummary.textContent =
-          'Cleared both loft stages with a final score of ' + snapshot.score + '.';
+          'Beat Accuracy: ' + (ws.beatAccuracy || 100) + '% · ' +
+          'Balance Score: ' + (ws.balanceScore || 100) + ' · ' +
+          'Time: ' + formatTime(ws.time || snapshot.time) + ' · ' +
+          'Score: ' + snapshot.score;
       } else if (snapshot.state === S.LOSE) {
         loseSummary.textContent =
-          'Ended during ' + (snapshot.level ? snapshot.level.name : 'run') +
-          ' with score ' + snapshot.score + '.';
+          'Cause: ' + (snapshot.loseCause || 'Run ended') + ' · Score: ' + snapshot.score;
       }
     }
 
@@ -358,11 +361,15 @@
           break;
         case 'KeyR':
           if (
+            engine.state === S.PLAYING_L1 ||
+            engine.state === S.PLAYING_L2 ||
             engine.state === S.PAUSED ||
             engine.state === S.WIN ||
             engine.state === S.LOSE
           ) {
-            engine.restart();
+            if (!inPlay || !engine.inputBuffer || engine.inputBuffer.text.length === 0) {
+              engine.restart();
+            }
           }
           break;
         case 'F3':

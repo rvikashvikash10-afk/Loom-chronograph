@@ -178,6 +178,11 @@
       lastBeatStep: -1,
       trailTimer: 0
     };
+    this.runStats = {
+      syncAttempts: 0,
+      syncHits: 0
+    };
+    this.loseCause = '';
 
     this._boundLoop = this.loop.bind(this);
     this._boundKeyDown = this.handleKeyDown.bind(this);
@@ -472,6 +477,8 @@
 
   Engine.prototype.syncRelay = function (relay, bonus) {
     if (!relay || relay.synced) return false;
+    this.runStats.syncAttempts += 1;
+    this.runStats.syncHits += 1;
     relay.synced = true;
     relay.collected = true;
     relay.lastSyncedAt = this.time;
@@ -542,6 +549,7 @@
         return { ok: true, message: 'RELAY ' + targetRelay.beatIndex + ' PHASE-LOCKED' };
       }
       // Pull relay closer to master beat if outside lock window.
+      this.runStats.syncAttempts += 1;
       targetRelay.phaseOffset = (targetRelay.phaseOffset + this.lapHand.phase) * 0.5 % 1;
       this.applyGentlePenalty(15, 'MISTIMED SYNC (-15)', 0.22, '#dda93d');
       return {
@@ -748,6 +756,8 @@
   Engine.prototype.start = function () {
     var targetIntro = this.levelIndex === 1 ? STATES.L2_INTRO : STATES.L1_INTRO;
     if (!this.canTransition(targetIntro)) return false;
+    this.runStats = { syncAttempts: 0, syncHits: 0 };
+    this.loseCause = '';
     if (this.audio) {
       this.audio.unlock();
       this.audio.playStart();
@@ -839,8 +849,9 @@
     return this.transitionTo(STATES.WIN);
   };
 
-  Engine.prototype.triggerLose = function () {
+  Engine.prototype.triggerLose = function (cause) {
     if (!this.canTransition(STATES.LOSE)) return false;
+    this.loseCause = cause || 'Warp thread snared';
     if (this.audio) this.audio.playGameOver();
     return this.transitionTo(STATES.LOSE);
   };
@@ -895,7 +906,16 @@
       pointer: this.pointer,
       inputBuffer: this.inputBuffer,
       feedback: this.feedback,
-      fx: this.fx
+      fx: this.fx,
+      loseCause: this.loseCause,
+      winSummary: {
+        beatAccuracy: this.runStats.syncAttempts > 0
+          ? Math.round((this.runStats.syncHits / this.runStats.syncAttempts) * 100)
+          : 100,
+        balanceScore: Math.max(0, 100 - Math.abs(this.chuteThroughput.balanceDelta || 0) * 25),
+        time: this.time,
+        score: this.score
+      }
     };
   };
 
@@ -1068,6 +1088,9 @@
         if (tangle.cooldown <= 0) {
           tangle.snareCount += 1;
           tangle.cooldown = 0.35;
+          if (tangle.snareCount >= 5) {
+            this.triggerLose('Tangled warp snare limit exceeded (' + tangle.id + ')');
+          }
         }
       }
     }
