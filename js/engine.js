@@ -93,6 +93,11 @@
     this.levelIndex = 0;
     this.level = null;
     this.player = { x: 480, y: 270, prevX: 480, prevY: 270, vx: 0, vy: 0, radius: 16, speed: 280 };
+    this.shuttleWefts = [];
+    this.lapHand = this.levels.SCHEMAS.createLapHand();
+    this.relays = [];
+    this.chuteThroughput = this.levels.SCHEMAS.createChuteThroughput();
+    this.warpTangles = [];
     this.markers = [];
     this.obstacles = [];
     this.score = 0;
@@ -311,26 +316,30 @@
     };
     this.accumulator = 0;
 
-    this.markers = (this.level.markers || []).map(function (m) {
-      return {
-        id: m.id,
-        x: m.x,
-        y: m.y,
-        radius: m.radius || 11,
-        value: m.value || 100,
-        collected: false
-      };
+    var schemas = this.levels.SCHEMAS;
+    this.shuttleWefts = (this.level.shuttleWefts || []).map(function (w) {
+      return schemas.createShuttleWeft(w);
     });
 
-    this.obstacles = (this.level.obstacles || []).map(function (o) {
-      return {
-        x: o.x,
-        y: o.y,
-        width: o.width,
-        height: o.height,
-        kind: o.kind || 'tangled_warp'
-      };
+    this.lapHand = schemas.createLapHand(this.level.lapHand);
+
+    this.relays = (this.level.relays || this.level.markers || []).map(function (r, idx) {
+      return schemas.createRelay(r, idx);
     });
+    // Alias for renderer & legacy pickup checks.
+    this.markers = this.relays;
+
+    this.warpTangles = (this.level.warpTangles || this.level.obstacles || []).map(function (t, idx) {
+      return schemas.createWarpTangle(t, idx);
+    });
+    // Alias for renderer & collision checks.
+    this.obstacles = this.warpTangles;
+
+    this.chuteThroughput = schemas.createChuteThroughput(
+      Object.assign({}, this.level.chuteThroughput, {
+        targetTotal: this.relays.length
+      })
+    );
 
     if (!opts.preserveScore) {
       this.score = 0;
@@ -484,6 +493,11 @@
       levelCount: this.levels.getCount(),
       level: this.level,
       player: this.player,
+      shuttleWefts: this.shuttleWefts,
+      lapHand: this.lapHand,
+      relays: this.relays,
+      chuteThroughput: this.chuteThroughput,
+      warpTangles: this.warpTangles,
       markers: this.markers,
       remainingMarkers: this.getRemainingMarkers(),
       obstacles: this.obstacles,
@@ -519,6 +533,18 @@
     }
 
     if (!isPlayingState(this.state)) return;
+
+    // Advance split lap-hand chronograph phase.
+    if (this.lapHand && this.lapHand.running) {
+      var lapsPerSecond = (this.lapHand.bpm / 60) / (this.lapHand.beatsPerLap || 4);
+      var nextPhase = this.lapHand.phase + lapsPerSecond * dt;
+      if (nextPhase >= 1) {
+        this.lapHand.lapCount += Math.floor(nextPhase);
+        nextPhase = nextPhase % 1;
+      }
+      this.lapHand.phase = nextPhase;
+      this.lapHand.splitPhase = (nextPhase + this.lapHand.splitOffset) % 1;
+    }
 
     var moveX = 0;
     var moveY = 0;
@@ -577,7 +603,18 @@
       var hitDist = this.player.radius + m.radius;
       if (dx * dx + dy * dy <= hitDist * hitDist) {
         m.collected = true;
+        m.synced = true;
+        m.lastSyncedAt = this.time;
         this.score += m.value;
+
+        if (m.chute === 'B') {
+          this.chuteThroughput.chuteB += 1;
+        } else {
+          this.chuteThroughput.chuteA += 1;
+        }
+        this.chuteThroughput.total = this.chuteThroughput.chuteA + this.chuteThroughput.chuteB;
+        this.chuteThroughput.balanceDelta = this.chuteThroughput.chuteA - this.chuteThroughput.chuteB;
+
         pickedAny = true;
         if (this.audio) this.audio.playPickup();
       }

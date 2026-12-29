@@ -993,6 +993,8 @@
       'DPR      : ' + vp.dpr.toFixed(2) + 'x  css=' + vp.cssWidth + '×' + vp.cssHeight + '  px=' + vp.backingWidth + '×' + vp.backingHeight,
       'FRAME    : ' + Math.round(frame.width) + '×' + Math.round(frame.height) + ' @ (' + Math.round(frame.x) + ',' + Math.round(frame.y) + ') scale=' + frame.scale.toFixed(2),
       'SHUTTLE  : (' + Math.round(snapshot.player.x) + ',' + Math.round(snapshot.player.y) + ')  rings=' + snapshot.remainingMarkers + '/' + snapshot.markers.length,
+      'LAP HAND : φ=' + ((snapshot.lapHand && snapshot.lapHand.phase) || 0).toFixed(2) + '  split=' + ((snapshot.lapHand && snapshot.lapHand.splitOffset) || 0).toFixed(2) + '  laps=' + ((snapshot.lapHand && snapshot.lapHand.lapCount) || 0),
+      'CHUTES   : A=' + ((snapshot.chuteThroughput && snapshot.chuteThroughput.chuteA) || 0) + '  B=' + ((snapshot.chuteThroughput && snapshot.chuteThroughput.chuteB) || 0) + '  Δ=' + ((snapshot.chuteThroughput && snapshot.chuteThroughput.balanceDelta) || 0) + '  wefts=' + ((snapshot.shuttleWefts && snapshot.shuttleWefts.length) || 0),
       'TEST FSM : [F7] Win  [F8] Lose  (active play)'
     ];
 

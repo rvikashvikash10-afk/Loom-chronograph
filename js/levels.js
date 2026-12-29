@@ -1,7 +1,11 @@
 /**
- * levels.js — Level registry & Tapestry Loft palette module (Phase 3)
- * Defines logical world dimensions, semantic dye/timber palette tokens,
- * left/right chute bounds, and starter level schemas.
+ * levels.js — Level registry, Tapestry Loft palette & Phase 5 entity/state schemas
+ * Defines:
+ *   - Shuttle-weft arrays (`shuttleWefts`)
+ *   - Split lap-hand (`lapHand`: phase, splitOffset)
+ *   - Staggered relays (`relays`: beatIndex, synced)
+ *   - Chute throughput counter (`chuteThroughput`: chuteA, chuteB, balanceDelta)
+ *   - Warp tangle hazards (`warpTangles`)
  */
 (function (root) {
   'use strict';
@@ -11,8 +15,8 @@
     height: 540,
     gridSize: 40,
     chutes: {
-      left: { id: 'left', label: 'LEFT CHUTE', x: 14, y: 54, width: 64, height: 432 },
-      right: { id: 'right', label: 'RIGHT CHUTE', x: 882, y: 54, width: 64, height: 432 }
+      left: { id: 'chuteA', label: 'CHUTE A · LEFT', x: 14, y: 54, width: 64, height: 432 },
+      right: { id: 'chuteB', label: 'CHUTE B · RIGHT', x: 882, y: 54, width: 64, height: 432 }
     }
   };
 
@@ -87,6 +91,104 @@
     }
   };
 
+  /* ---------- Phase 5 Schema Factories ---------- */
+
+  function createShuttleWeft(raw) {
+    var src = raw || {};
+    var chute = src.chute === 'B' ? 'B' : 'A';
+    return {
+      id: src.id || 'weft-0',
+      lane: typeof src.lane === 'number' ? src.lane : 0,
+      chute: chute,
+      direction: chute === 'A' ? 1 : -1,
+      x: typeof src.x === 'number' ? src.x : WORLD.width * 0.5,
+      y: typeof src.y === 'number' ? src.y : WORLD.height * 0.5,
+      vx: typeof src.vx === 'number' ? src.vx : 0,
+      vy: typeof src.vy === 'number' ? src.vy : 0,
+      length: typeof src.length === 'number' ? src.length : 48,
+      progress: typeof src.progress === 'number' ? src.progress : 0,
+      color: src.color || (chute === 'A' ? PALETTE.leftChute.bright : PALETTE.rightChute.bright),
+      active: src.active !== false,
+      synced: Boolean(src.synced),
+      tangled: Boolean(src.tangled)
+    };
+  }
+
+  function createLapHand(raw) {
+    var src = raw || {};
+    var bpm = typeof src.bpm === 'number' && src.bpm > 0 ? src.bpm : 60;
+    return {
+      phase: typeof src.phase === 'number' ? src.phase : 0, // normalized [0, 1)
+      splitOffset: typeof src.splitOffset === 'number' ? src.splitOffset : 0.5, // normalized offset [0, 1)
+      splitPhase: typeof src.splitPhase === 'number' ? src.splitPhase : 0.5,
+      bpm: bpm,
+      beatsPerLap: typeof src.beatsPerLap === 'number' ? src.beatsPerLap : 4,
+      running: src.running !== false,
+      splitLocked: Boolean(src.splitLocked),
+      lapCount: typeof src.lapCount === 'number' ? src.lapCount : 0,
+      lastSplitTime: typeof src.lastSplitTime === 'number' ? src.lastSplitTime : 0
+    };
+  }
+
+  function createRelay(raw, index) {
+    var src = raw || {};
+    var beatIndex = typeof src.beatIndex === 'number' ? src.beatIndex : (index || 0);
+    return {
+      id: src.id || 'relay-' + beatIndex,
+      beatIndex: beatIndex,
+      synced: Boolean(src.synced),
+      collected: Boolean(src.synced || src.collected),
+      x: typeof src.x === 'number' ? src.x : WORLD.width * 0.5,
+      y: typeof src.y === 'number' ? src.y : WORLD.height * 0.5,
+      radius: typeof src.radius === 'number' ? src.radius : 12,
+      chute: src.chute === 'B' ? 'B' : 'A',
+      phaseOffset: typeof src.phaseOffset === 'number' ? src.phaseOffset : (beatIndex * 0.25) % 1,
+      syncWindow: typeof src.syncWindow === 'number' ? src.syncWindow : 0.14,
+      value: typeof src.value === 'number' ? src.value : 100,
+      lastSyncedAt: typeof src.lastSyncedAt === 'number' ? src.lastSyncedAt : null
+    };
+  }
+
+  function createChuteThroughput(raw) {
+    var src = raw || {};
+    var chuteA = typeof src.chuteA === 'number' ? src.chuteA : 0;
+    var chuteB = typeof src.chuteB === 'number' ? src.chuteB : 0;
+    return {
+      chuteA: chuteA,
+      chuteB: chuteB,
+      balanceDelta: chuteA - chuteB,
+      total: chuteA + chuteB,
+      maxImbalance: typeof src.maxImbalance === 'number' ? src.maxImbalance : 3,
+      targetTotal: typeof src.targetTotal === 'number' ? src.targetTotal : 0
+    };
+  }
+
+  function createWarpTangle(raw, index) {
+    var src = raw || {};
+    return {
+      id: src.id || 'tangle-' + (index || 0),
+      x: typeof src.x === 'number' ? src.x : 0,
+      y: typeof src.y === 'number' ? src.y : 0,
+      width: typeof src.width === 'number' ? src.width : 80,
+      height: typeof src.height === 'number' ? src.height : 32,
+      kind: src.kind || 'tangled_warp',
+      severity: typeof src.severity === 'number' ? src.severity : 0.6,
+      active: src.active !== false,
+      snareCount: typeof src.snareCount === 'number' ? src.snareCount : 0,
+      cooldown: typeof src.cooldown === 'number' ? src.cooldown : 0,
+      pulsePhase: typeof src.pulsePhase === 'number' ? src.pulsePhase : (index || 0) * 1.1,
+      seed: typeof src.seed === 'number' ? src.seed : (index || 1) * 31.7
+    };
+  }
+
+  var SCHEMAS = {
+    createShuttleWeft: createShuttleWeft,
+    createLapHand: createLapHand,
+    createRelay: createRelay,
+    createChuteThroughput: createChuteThroughput,
+    createWarpTangle: createWarpTangle
+  };
+
   function makeTheme(overrides) {
     var base = {
       loftDeep: PALETTE.loft.deep,
@@ -120,21 +222,27 @@
     {
       id: 'level-1',
       name: 'Loft 01 — Morning Linen',
-      introSubtitle: 'Clear all three brass relay beat rings to advance to Loft 02.',
+      introSubtitle: 'Clear all three staggered relay beat rings to advance to Loft 02.',
       theme: makeTheme({
         linenLight: '#f4ebd8',
         linenMid: '#e8dac0',
         linenShade: '#d4c2a0'
       }),
       playerSpawn: { x: 480, y: 270, radius: 16, speed: 280 },
-      markers: [
-        { id: 'm1', x: 240, y: 170, radius: 12, value: 100 },
-        { id: 'm2', x: 720, y: 170, radius: 12, value: 100 },
-        { id: 'm3', x: 480, y: 410, radius: 12, value: 100 }
+      lapHand: { phase: 0, splitOffset: 0.5, bpm: 64, beatsPerLap: 4 },
+      chuteThroughput: { chuteA: 0, chuteB: 0, maxImbalance: 3, targetTotal: 3 },
+      shuttleWefts: [
+        { id: 'w1', lane: 0, chute: 'A', x: 78, y: 170, length: 52, progress: 0 },
+        { id: 'w2', lane: 1, chute: 'B', x: 882, y: 410, length: 52, progress: 0 }
       ],
-      obstacles: [
-        { x: 205, y: 318, width: 120, height: 34, kind: 'tangled_warp' },
-        { x: 635, y: 318, width: 120, height: 34, kind: 'tangled_warp' }
+      relays: [
+        { id: 'm1', beatIndex: 0, synced: false, chute: 'A', x: 240, y: 170, radius: 12, value: 100 },
+        { id: 'm2', beatIndex: 1, synced: false, chute: 'B', x: 720, y: 170, radius: 12, value: 100 },
+        { id: 'm3', beatIndex: 2, synced: false, chute: 'A', x: 480, y: 410, radius: 12, value: 100 }
+      ],
+      warpTangles: [
+        { id: 't1', x: 205, y: 318, width: 120, height: 34, kind: 'tangled_warp', severity: 0.5 },
+        { id: 't2', x: 635, y: 318, width: 120, height: 34, kind: 'tangled_warp', severity: 0.5 }
       ]
     },
     {
@@ -148,15 +256,22 @@
         timberMid: '#563724'
       }),
       playerSpawn: { x: 160, y: 270, radius: 16, speed: 300 },
-      markers: [
-        { id: 'm1', x: 340, y: 120, radius: 12, value: 150 },
-        { id: 'm2', x: 620, y: 420, radius: 12, value: 150 },
-        { id: 'm3', x: 790, y: 140, radius: 12, value: 150 },
-        { id: 'm4', x: 790, y: 400, radius: 12, value: 150 }
+      lapHand: { phase: 0, splitOffset: 0.25, bpm: 76, beatsPerLap: 4 },
+      chuteThroughput: { chuteA: 0, chuteB: 0, maxImbalance: 2, targetTotal: 4 },
+      shuttleWefts: [
+        { id: 'w1', lane: 0, chute: 'A', x: 78, y: 120, length: 56, progress: 0 },
+        { id: 'w2', lane: 1, chute: 'B', x: 882, y: 140, length: 56, progress: 0 },
+        { id: 'w3', lane: 2, chute: 'A', x: 78, y: 400, length: 56, progress: 0 }
       ],
-      obstacles: [
-        { x: 458, y: 80, width: 44, height: 148, kind: 'tangled_warp' },
-        { x: 458, y: 312, width: 44, height: 148, kind: 'tangled_warp' }
+      relays: [
+        { id: 'm1', beatIndex: 0, synced: false, chute: 'A', x: 340, y: 120, radius: 12, value: 150 },
+        { id: 'm2', beatIndex: 1, synced: false, chute: 'B', x: 620, y: 420, radius: 12, value: 150 },
+        { id: 'm3', beatIndex: 2, synced: false, chute: 'B', x: 790, y: 140, radius: 12, value: 150 },
+        { id: 'm4', beatIndex: 3, synced: false, chute: 'A', x: 790, y: 400, radius: 12, value: 150 }
+      ],
+      warpTangles: [
+        { id: 't1', x: 458, y: 80, width: 44, height: 148, kind: 'tangled_warp', severity: 0.75 },
+        { id: 't2', x: 458, y: 312, width: 44, height: 148, kind: 'tangled_warp', severity: 0.75 }
       ]
     }
   ];
@@ -169,6 +284,7 @@
   root.Game.Levels = {
     WORLD: WORLD,
     PALETTE: PALETTE,
+    SCHEMAS: SCHEMAS,
 
     getAll: function () {
       return deepClone(LEVEL_DEFINITIONS);
