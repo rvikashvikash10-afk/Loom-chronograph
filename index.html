@@ -20,7 +20,7 @@
       <div class="hud-group hud-brand">
         <span class="brand-dot" aria-hidden="true"></span>
         <span class="brand-title">Loom Chronograph</span>
-        <span class="phase-badge">Phase 10</span>
+        <span class="phase-badge">Phase 11</span>
       </div>
 
       <div class="hud-group hud-stats" aria-live="polite">
@@ -29,8 +29,33 @@
           <span id="hud-level" class="stat-value">1 / 2</span>
         </div>
         <div class="stat">
+          <span class="stat-label">Time</span>
+          <span id="hud-timer" class="stat-value">00:00</span>
+        </div>
+        <div class="stat">
           <span class="stat-label">Score</span>
           <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Relays</span>
+          <span id="hud-relays" class="stat-value">0 / 3</span>
+        </div>
+        <div class="stat stat-metronome" title="Master Beat Metronome">
+          <span class="stat-label">Beat</span>
+          <div id="hud-metronome" class="metronome-pips" aria-label="Master beat metronome">
+            <span class="metronome-pip"></span>
+            <span class="metronome-pip"></span>
+            <span class="metronome-pip"></span>
+            <span class="metronome-pip"></span>
+          </div>
+        </div>
+        <div class="stat stat-balance" title="Chute A vs. Chute B Throughput">
+          <span id="hud-chute-a" class="chute-count chute-a">A:0</span>
+          <div class="balance-track" aria-hidden="true">
+            <div id="hud-balance-a" class="balance-fill-a" style="width: 50%"></div>
+            <div id="hud-balance-b" class="balance-fill-b" style="width: 50%"></div>
+          </div>
+          <span id="hud-chute-b" class="chute-count chute-b">B:0</span>
         </div>
         <div class="stat">
           <span class="stat-label">State</span>
@@ -44,6 +69,9 @@
         </button>
         <button id="btn-mute" class="icon-btn" type="button" title="Toggle sound (M)" aria-pressed="false">
           Sound: On
+        </button>
+        <button id="btn-restart-hud" class="icon-btn" type="button" title="Restart level (R)" disabled>
+          Restart
         </button>
         <button id="btn-pause" class="icon-btn" type="button" title="Pause / Resume (P or Esc)" disabled>
           Pause

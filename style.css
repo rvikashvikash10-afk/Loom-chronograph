@@ -186,6 +186,68 @@ body {
   color: var(--accent-bright);
 }
 
+.metronome-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+}
+
+.metronome-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(212, 182, 134, 0.25);
+  border: 1px solid rgba(212, 182, 134, 0.4);
+  transition: transform 90ms ease, background 90ms ease, box-shadow 90ms ease;
+}
+
+.metronome-pip.is-beat {
+  background: var(--accent-bright);
+  box-shadow: 0 0 8px var(--accent);
+  transform: scale(1.28);
+}
+
+.stat-balance {
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.chute-count {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.chute-a {
+  color: #7ab0e3;
+}
+
+.chute-b {
+  color: #e38672;
+}
+
+.balance-track {
+  display: flex;
+  width: 54px;
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(15, 10, 6, 0.75);
+  border: 1px solid rgba(212, 182, 134, 0.28);
+}
+
+.balance-fill-a {
+  height: 100%;
+  background: var(--chute-left);
+  transition: width 160ms ease;
+}
+
+.balance-fill-b {
+  height: 100%;
+  background: var(--chute-right);
+  transition: width 160ms ease;
+}
+
 .hud-controls {
   gap: 0.4rem;
 }

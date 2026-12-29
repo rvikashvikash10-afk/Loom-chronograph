@@ -16,7 +16,14 @@
 
     var canvas = document.getElementById('game-canvas');
     var hudLevel = document.getElementById('hud-level');
+    var hudTimer = document.getElementById('hud-timer');
     var hudScore = document.getElementById('hud-score');
+    var hudRelays = document.getElementById('hud-relays');
+    var hudMetronome = document.getElementById('hud-metronome');
+    var hudChuteA = document.getElementById('hud-chute-a');
+    var hudChuteB = document.getElementById('hud-chute-b');
+    var hudBalanceA = document.getElementById('hud-balance-a');
+    var hudBalanceB = document.getElementById('hud-balance-b');
     var hudState = document.getElementById('hud-state');
     var footerLevelName = document.getElementById('footer-level-name');
     var commandBar = document.getElementById('command-bar');
@@ -26,6 +33,7 @@
 
     var btnDebug = document.getElementById('btn-debug');
     var btnMute = document.getElementById('btn-mute');
+    var btnRestartHud = document.getElementById('btn-restart-hud');
     var btnPause = document.getElementById('btn-pause');
 
     var levelButtonsContainer = document.getElementById('level-buttons');
@@ -112,9 +120,39 @@
       });
     }
 
+    function formatTime(seconds) {
+      var total = Math.max(0, Math.floor(seconds || 0));
+      var mins = Math.floor(total / 60);
+      var secs = total % 60;
+      return (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
+    }
+
     function updateHud(snapshot) {
       hudLevel.textContent = (snapshot.levelIndex + 1) + ' / ' + snapshot.levelCount;
+      if (hudTimer) hudTimer.textContent = formatTime(snapshot.time);
       hudScore.textContent = String(snapshot.score);
+      if (hudRelays && snapshot.markers) {
+        var syncedCount = snapshot.markers.length - snapshot.remainingMarkers;
+        hudRelays.textContent = syncedCount + ' / ' + snapshot.markers.length;
+      }
+      if (hudMetronome && snapshot.lapHand) {
+        var beats = snapshot.lapHand.beatsPerLap || 4;
+        var activeBeat = Math.floor(snapshot.lapHand.phase * beats) % beats;
+        var pips = hudMetronome.querySelectorAll('.metronome-pip');
+        pips.forEach(function (pip, idx) {
+          pip.classList.toggle('is-beat', idx === activeBeat);
+        });
+      }
+      if (hudChuteA && hudChuteB && snapshot.chuteThroughput) {
+        var a = snapshot.chuteThroughput.chuteA || 0;
+        var b = snapshot.chuteThroughput.chuteB || 0;
+        var sum = a + b;
+        var pctA = sum > 0 ? Math.round((a / sum) * 100) : 50;
+        hudChuteA.textContent = 'A:' + a;
+        hudChuteB.textContent = 'B:' + b;
+        if (hudBalanceA) hudBalanceA.style.width = pctA + '%';
+        if (hudBalanceB) hudBalanceB.style.width = (100 - pctA) + '%';
+      }
       hudState.textContent = snapshot.state;
       footerLevelName.textContent = snapshot.level ? snapshot.level.name : 'Ready';
       updateLevelChips(snapshot.levelIndex);
@@ -145,6 +183,9 @@
 
       btnPause.disabled = !canPause;
       btnPause.textContent = snapshot.state === S.PAUSED ? 'Resume' : 'Pause';
+      if (btnRestartHud) {
+        btnRestartHud.disabled = snapshot.state === S.TITLE;
+      }
 
       if (snapshot.state === S.L1_INTRO || snapshot.state === S.L2_INTRO) {
         introEyebrow.textContent = snapshot.state;
@@ -239,6 +280,12 @@
     btnPause.addEventListener('click', function () {
       engine.togglePause();
     });
+
+    if (btnRestartHud) {
+      btnRestartHud.addEventListener('click', function () {
+        engine.restart();
+      });
+    }
 
     btnMute.addEventListener('click', function () {
       Game.Audio.unlock();
