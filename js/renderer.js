@@ -1248,7 +1248,7 @@
       'CHUTES   : A=' + ((snapshot.chuteThroughput && snapshot.chuteThroughput.chuteA) || 0) + '  B=' + ((snapshot.chuteThroughput && snapshot.chuteThroughput.chuteB) || 0) + '  Δ=' + ((snapshot.chuteThroughput && snapshot.chuteThroughput.balanceDelta) || 0) + '  wefts=' + ((snapshot.shuttleWefts && snapshot.shuttleWefts.length) || 0),
       'BUFFER   : "' + ((snapshot.inputBuffer && snapshot.inputBuffer.text) || '') + '"' + (snapshot.inputBuffer && snapshot.inputBuffer.locked ? ' [CMD LOCK]' : '') + (snapshot.inputBuffer && snapshot.inputBuffer.focus ? '  focus=' + snapshot.inputBuffer.focus.label : ''),
       'FEEDBACK : ' + (snapshot.feedback && snapshot.feedback.hitchTimer > 0 ? 'WEAVE HITCH ' : 'CLEAR ') + ((snapshot.feedback && snapshot.feedback.reason) || ''),
-      'TEST FSM : [F7] Win  [F8] Lose  (active play)'
+      'TEST FSM : [F6] Force Sync  [F7] Win/Next  [F8] Lose'
     ];
 
     if (snapshot.lastRejectedTransition) {

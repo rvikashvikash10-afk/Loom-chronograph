@@ -394,6 +394,12 @@
           event.preventDefault();
           syncDebugButton(engine.toggleDebug());
           break;
+        case 'F6':
+          if (engine.debug) {
+            event.preventDefault();
+            engine.forceBeatSync();
+          }
+          break;
         case 'F7':
           if (engine.debug) {
             event.preventDefault();

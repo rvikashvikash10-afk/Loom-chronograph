@@ -888,6 +888,14 @@
     return this.debug;
   };
 
+  Engine.prototype.forceBeatSync = function () {
+    if (!isPlayingState(this.state)) return false;
+    var target = this.getTargetRelay();
+    if (!target) return false;
+    target.phaseOffset = this.lapHand.phase;
+    return this.syncRelay(target, 25);
+  };
+
   Engine.prototype.getRemainingMarkers = function () {
     var remaining = 0;
     for (var i = 0; i < this.markers.length; i += 1) {
