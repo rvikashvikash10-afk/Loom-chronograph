@@ -377,6 +377,16 @@
     // Soft inner recessed shadow cast by the timber loom rails onto the linen edge.
     this.drawLinenEdgeShadow(ctx, w, h);
 
+    // Gentle beat flash feedback on typos, mistimed syncs, or chute imbalance.
+    if (snapshot.feedback && snapshot.feedback.flashTimer > 0) {
+      var ratio = snapshot.feedback.flashTimer / (snapshot.feedback.flashDuration || 0.35);
+      ctx.save();
+      ctx.fillStyle = snapshot.feedback.flashColor || '#dda93d';
+      ctx.globalAlpha = ratio * 0.18;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
+
     ctx.restore();
 
     // Pass 3: Outer brass corner clasps + optional F3 debug readout.
@@ -1074,6 +1084,7 @@
       'LAP HAND : φ=' + ((snapshot.lapHand && snapshot.lapHand.phase) || 0).toFixed(2) + '  split=' + ((snapshot.lapHand && snapshot.lapHand.splitOffset) || 0).toFixed(2) + '  laps=' + ((snapshot.lapHand && snapshot.lapHand.lapCount) || 0),
       'CHUTES   : A=' + ((snapshot.chuteThroughput && snapshot.chuteThroughput.chuteA) || 0) + '  B=' + ((snapshot.chuteThroughput && snapshot.chuteThroughput.chuteB) || 0) + '  Δ=' + ((snapshot.chuteThroughput && snapshot.chuteThroughput.balanceDelta) || 0) + '  wefts=' + ((snapshot.shuttleWefts && snapshot.shuttleWefts.length) || 0),
       'BUFFER   : "' + ((snapshot.inputBuffer && snapshot.inputBuffer.text) || '') + '"' + (snapshot.inputBuffer && snapshot.inputBuffer.locked ? ' [CMD LOCK]' : '') + (snapshot.inputBuffer && snapshot.inputBuffer.focus ? '  focus=' + snapshot.inputBuffer.focus.label : ''),
+      'FEEDBACK : ' + (snapshot.feedback && snapshot.feedback.hitchTimer > 0 ? 'WEAVE HITCH ' : 'CLEAR ') + ((snapshot.feedback && snapshot.feedback.reason) || ''),
       'TEST FSM : [F7] Win  [F8] Lose  (active play)'
     ];
 

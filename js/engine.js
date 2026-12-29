@@ -131,6 +131,13 @@
       lastSubmittedAt: null,
       focus: null
     };
+    this.feedback = {
+      flashTimer: 0,
+      flashDuration: 0.35,
+      flashColor: '#dda93d',
+      hitchTimer: 0,
+      reason: ''
+    };
 
     this._boundLoop = this.loop.bind(this);
     this._boundKeyDown = this.handleKeyDown.bind(this);
@@ -367,6 +374,19 @@
     return null;
   };
 
+  Engine.prototype.applyGentlePenalty = function (points, reason, hitchSec, flashColor) {
+    var deduction = Math.max(0, points || 0);
+    this.score = Math.max(0, this.score - deduction);
+    this.feedback.flashTimer = this.feedback.flashDuration;
+    this.feedback.flashColor = flashColor || '#dda93d';
+    this.feedback.hitchTimer = Math.max(this.feedback.hitchTimer, hitchSec || 0.18);
+    this.feedback.reason = reason || '';
+    if (this.audio) {
+      this.audio.playTone({ frequency: 240, endFrequency: 190, duration: 0.12, type: 'sine', volume: 0.08 });
+    }
+    this.emitHud();
+  };
+
   Engine.prototype.syncRelay = function (relay, bonus) {
     if (!relay || relay.synced) return false;
     relay.synced = true;
@@ -381,6 +401,10 @@
     }
     this.chuteThroughput.total = this.chuteThroughput.chuteA + this.chuteThroughput.chuteB;
     this.chuteThroughput.balanceDelta = this.chuteThroughput.chuteA - this.chuteThroughput.chuteB;
+
+    if (Math.abs(this.chuteThroughput.balanceDelta) > (this.chuteThroughput.maxImbalance || 3)) {
+      this.applyGentlePenalty(5, 'CHUTE IMBALANCE (-5)', 0.15, '#d16a52');
+    }
 
     if (this.audio) this.audio.playPickup();
     if (this.getRemainingMarkers() === 0 && this.relays.length > 0) {
@@ -435,9 +459,10 @@
       }
       // Pull relay closer to master beat if outside lock window.
       targetRelay.phaseOffset = (targetRelay.phaseOffset + this.lapHand.phase) * 0.5 % 1;
+      this.applyGentlePenalty(15, 'MISTIMED SYNC (-15)', 0.22, '#dda93d');
       return {
         ok: false,
-        message: 'NUDGED RELAY ' + targetRelay.beatIndex + ' (Δφ=' + phaseDiff.toFixed(2) + ')'
+        message: 'MISTIMED -15 · NUDGED RELAY ' + targetRelay.beatIndex
       };
     }
 
@@ -487,7 +512,8 @@
       return { ok: true, message: 'BALANCED CHUTES (Δ=' + tp.balanceDelta + ')' };
     }
 
-    return { ok: false, message: 'UNKNOWN CMD: ' + cmd };
+    this.applyGentlePenalty(10, 'TYPO (-10)', 0.18, '#c95c70');
+    return { ok: false, message: 'TYPO -10: ' + cmd };
   };
 
   Engine.prototype.handleResize = function () {
@@ -783,7 +809,8 @@
       remainingMarkers: this.getRemainingMarkers(),
       obstacles: this.obstacles,
       pointer: this.pointer,
-      inputBuffer: this.inputBuffer
+      inputBuffer: this.inputBuffer,
+      feedback: this.feedback
     };
   };
 
@@ -825,9 +852,21 @@
       }
     }
 
+    // Tick gentle feedback flash & brief weave hitch timers.
+    var hitchScale = 1;
+    if (this.feedback) {
+      if (this.feedback.flashTimer > 0) {
+        this.feedback.flashTimer = Math.max(0, this.feedback.flashTimer - dt);
+      }
+      if (this.feedback.hitchTimer > 0) {
+        this.feedback.hitchTimer = Math.max(0, this.feedback.hitchTimer - dt);
+        hitchScale = 0.6;
+      }
+    }
+
     // Advance split lap-hand chronograph phase.
     if (this.lapHand && this.lapHand.running) {
-      var lapsPerSecond = (this.lapHand.bpm / 60) / (this.lapHand.beatsPerLap || 4);
+      var lapsPerSecond = ((this.lapHand.bpm / 60) / (this.lapHand.beatsPerLap || 4)) * hitchScale;
       var nextPhase = this.lapHand.phase + lapsPerSecond * dt;
       if (nextPhase >= 1) {
         this.lapHand.lapCount += Math.floor(nextPhase);
@@ -851,8 +890,8 @@
       moveY /= length;
     }
 
-    this.player.vx = moveX * this.player.speed;
-    this.player.vy = moveY * this.player.speed;
+    this.player.vx = moveX * this.player.speed * hitchScale;
+    this.player.vy = moveY * this.player.speed * hitchScale;
 
     var minX = WALL_PADDING + this.player.radius;
     var maxX = this.world.width - WALL_PADDING - this.player.radius;
