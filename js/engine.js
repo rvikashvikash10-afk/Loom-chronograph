@@ -156,7 +156,7 @@
     this.pointer = { x: this.world.width * 0.5, y: this.world.height * 0.5, active: false };
     this.inputBuffer = {
       text: '',
-      maxLength: 16,
+      maxLength: 10,
       locked: false,
       lockTimer: 0,
       lastCommand: '',
@@ -541,7 +541,7 @@
       if (!targetRelay) return { ok: false, message: 'ALL RELAYS SYNCED' };
       var phaseDiff = Math.abs(this.lapHand.phase - targetRelay.phaseOffset);
       phaseDiff = Math.min(phaseDiff, 1 - phaseDiff);
-      var window = Math.max(targetRelay.syncWindow || 0.14, 0.22);
+      var window = Math.max(targetRelay.syncWindow || 0.18, 0.24);
 
       if (phaseDiff <= window) {
         targetRelay.phaseOffset = this.lapHand.phase;

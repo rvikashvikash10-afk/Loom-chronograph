@@ -235,20 +235,20 @@
         linenShade: '#d4c2a0'
       }),
       playerSpawn: { x: 480, y: 270, radius: 16, speed: 280 },
-      lapHand: { phase: 0, splitOffset: 0.5, bpm: 60, beatsPerLap: 4 },
+      lapHand: { phase: 0, splitOffset: 0.5, bpm: 56, beatsPerLap: 4 },
       chuteThroughput: { chuteA: 0, chuteB: 0, maxImbalance: 2, targetTotal: 2 },
       shuttleWefts: [
         { id: 'w1', lane: 0, chute: 'A', x: 78, y: 270, length: 52, progress: 0 },
         { id: 'w2', lane: 1, chute: 'B', x: 882, y: 270, length: 52, progress: 0 }
       ],
       relays: [
-        { id: 'm1', beatIndex: 0, synced: false, chute: 'A', phaseOffset: 0, x: 260, y: 270, radius: 13, value: 100 },
-        { id: 'm2', beatIndex: 1, synced: false, chute: 'B', phaseOffset: 0.5, x: 700, y: 270, radius: 13, value: 100 }
+        { id: 'm1', beatIndex: 0, synced: false, chute: 'A', phaseOffset: 0, syncWindow: 0.24, x: 260, y: 270, radius: 13, value: 100 },
+        { id: 'm2', beatIndex: 1, synced: false, chute: 'B', phaseOffset: 0.5, syncWindow: 0.24, x: 700, y: 270, radius: 13, value: 100 }
       ],
       warpTangles: [],
       guides: [
-        { x: 260, y: 214, text: '1. CLICK RELAY · TYPE "LOCK" OR "SYNC"' },
-        { x: 700, y: 214, text: '2. TYPE "NUDGE" · "SPLIT" · "BALANCE"' }
+        { x: 260, y: 214, text: '1. CLICK RELAY · TYPE "LOCK"' },
+        { x: 700, y: 214, text: '2. "NUDGE" · "SPLIT" · "BAL"' }
       ]
     },
     {
@@ -262,18 +262,18 @@
         timberMid: '#563724'
       }),
       playerSpawn: { x: 160, y: 270, radius: 16, speed: 310 },
-      lapHand: { phase: 0, splitOffset: 0.25, bpm: 84, beatsPerLap: 4 },
-      chuteThroughput: { chuteA: 0, chuteB: 0, maxImbalance: 1, targetTotal: 4 },
+      lapHand: { phase: 0, splitOffset: 0.25, bpm: 72, beatsPerLap: 4 },
+      chuteThroughput: { chuteA: 0, chuteB: 0, maxImbalance: 2, targetTotal: 4 },
       shuttleWefts: [
         { id: 'w1', lane: 0, chute: 'A', x: 78, y: 120, length: 56, progress: 0 },
         { id: 'w2', lane: 1, chute: 'B', x: 882, y: 140, length: 56, progress: 0 },
         { id: 'w3', lane: 2, chute: 'A', x: 78, y: 400, length: 56, progress: 0 }
       ],
       relays: [
-        { id: 'm1', beatIndex: 0, synced: false, chute: 'A', phaseOffset: 0, syncWindow: 0.12, x: 340, y: 120, radius: 12, value: 150 },
-        { id: 'm2', beatIndex: 1, synced: false, chute: 'B', phaseOffset: 0.25, syncWindow: 0.12, x: 620, y: 420, radius: 12, value: 150 },
-        { id: 'm3', beatIndex: 2, synced: false, chute: 'B', phaseOffset: 0.5, syncWindow: 0.12, x: 790, y: 140, radius: 12, value: 150 },
-        { id: 'm4', beatIndex: 3, synced: false, chute: 'A', phaseOffset: 0.75, syncWindow: 0.12, x: 790, y: 400, radius: 12, value: 150 }
+        { id: 'm1', beatIndex: 0, synced: false, chute: 'A', phaseOffset: 0, syncWindow: 0.18, x: 340, y: 120, radius: 12, value: 150 },
+        { id: 'm2', beatIndex: 1, synced: false, chute: 'B', phaseOffset: 0.25, syncWindow: 0.18, x: 620, y: 420, radius: 12, value: 150 },
+        { id: 'm3', beatIndex: 2, synced: false, chute: 'B', phaseOffset: 0.5, syncWindow: 0.18, x: 790, y: 140, radius: 12, value: 150 },
+        { id: 'm4', beatIndex: 3, synced: false, chute: 'A', phaseOffset: 0.75, syncWindow: 0.18, x: 790, y: 400, radius: 12, value: 150 }
       ],
       warpTangles: [
         { id: 't1', x: 458, y: 76, width: 44, height: 120, kind: 'tangled_warp', severity: 0.8, vy: 78, minY: 64, maxY: 250 },
