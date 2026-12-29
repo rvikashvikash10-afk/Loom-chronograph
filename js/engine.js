@@ -58,6 +58,39 @@
     return dx * dx + dy * dy < r * r;
   }
 
+  function resolveCircleRect(entity, rect) {
+    var closestX = clamp(entity.x, rect.x, rect.x + rect.width);
+    var closestY = clamp(entity.y, rect.y, rect.y + rect.height);
+    var dx = entity.x - closestX;
+    var dy = entity.y - closestY;
+    var distSq = dx * dx + dy * dy;
+    var r = entity.radius;
+
+    if (distSq >= r * r) return false;
+
+    var dist = Math.sqrt(distSq);
+    if (dist > 0.0001) {
+      var overlap = r - dist;
+      entity.x += (dx / dist) * overlap;
+      entity.y += (dy / dist) * overlap;
+      return true;
+    }
+
+    // Center is inside the rect: push out along the shallowest axis.
+    var leftPen = entity.x - rect.x;
+    var rightPen = rect.x + rect.width - entity.x;
+    var topPen = entity.y - rect.y;
+    var bottomPen = rect.y + rect.height - entity.y;
+    var minPen = Math.min(leftPen, rightPen, topPen, bottomPen);
+
+    if (minPen === leftPen) entity.x = rect.x - r;
+    else if (minPen === rightPen) entity.x = rect.x + rect.width + r;
+    else if (minPen === topPen) entity.y = rect.y - r;
+    else entity.y = rect.y + rect.height + r;
+
+    return true;
+  }
+
   function isPlayingState(state) {
     return state === STATES.PLAYING_L1 || state === STATES.PLAYING_L2;
   }
@@ -893,23 +926,77 @@
     this.player.vx = moveX * this.player.speed * hitchScale;
     this.player.vy = moveY * this.player.speed * hitchScale;
 
+    // Tick warp tangle cooldowns.
+    for (var wt = 0; wt < this.warpTangles.length; wt += 1) {
+      if (this.warpTangles[wt].cooldown > 0) {
+        this.warpTangles[wt].cooldown = Math.max(0, this.warpTangles[wt].cooldown - dt);
+      }
+    }
+
     var minX = WALL_PADDING + this.player.radius;
     var maxX = this.world.width - WALL_PADDING - this.player.radius;
     var minY = WALL_PADDING + this.player.radius;
     var maxY = this.world.height - WALL_PADDING - this.player.radius;
 
-    // Axis-separated movement for smooth obstacle sliding.
-    var nextX = clamp(this.player.x + this.player.vx * dt, minX, maxX);
-    if (!this.collidesObstacle(nextX, this.player.y, this.player.radius)) {
-      this.player.x = nextX;
-    }
+    // Swept sub-stepping prevents tunneling through thin tangled warp threads or relays.
+    var totalDx = this.player.vx * dt;
+    var totalDy = this.player.vy * dt;
+    var travel = Math.hypot(totalDx, totalDy);
+    var maxStep = Math.max(4, this.player.radius * 0.45);
+    var substeps = Math.max(1, Math.ceil(travel / maxStep));
+    var stepDx = totalDx / substeps;
+    var stepDy = totalDy / substeps;
 
-    var nextY = clamp(this.player.y + this.player.vy * dt, minY, maxY);
-    if (!this.collidesObstacle(this.player.x, nextY, this.player.radius)) {
-      this.player.y = nextY;
-    }
+    for (var step = 0; step < substeps; step += 1) {
+      this.player.x = clamp(this.player.x + stepDx, minX, maxX);
+      this.player.y = clamp(this.player.y + stepDy, minY, maxY);
 
-    this.checkMarkerPickups();
+      this.resolveTangleCollisions();
+      this.resolveChuteGateCollisions();
+      this.resolveWeftCollisions();
+      this.checkMarkerPickups();
+
+      if (!isPlayingState(this.state)) break;
+    }
+  };
+
+  Engine.prototype.resolveTangleCollisions = function () {
+    for (var i = 0; i < this.warpTangles.length; i += 1) {
+      var tangle = this.warpTangles[i];
+      if (!tangle.active) continue;
+      if (resolveCircleRect(this.player, tangle)) {
+        if (tangle.cooldown <= 0) {
+          tangle.snareCount += 1;
+          tangle.cooldown = 0.35;
+        }
+      }
+    }
+  };
+
+  Engine.prototype.resolveChuteGateCollisions = function () {
+    var chutes = this.world.chutes || {};
+    var gates = [chutes.left, chutes.right];
+    for (var i = 0; i < gates.length; i += 1) {
+      var gate = gates[i];
+      if (!gate) continue;
+      // Top and bottom brass chute gate caps act as solid bumpers.
+      resolveCircleRect(this.player, { x: gate.x, y: gate.y, width: gate.width, height: 6 });
+      resolveCircleRect(this.player, { x: gate.x, y: gate.y + gate.height - 6, width: gate.width, height: 6 });
+    }
+  };
+
+  Engine.prototype.resolveWeftCollisions = function () {
+    for (var i = 0; i < this.shuttleWefts.length; i += 1) {
+      var w = this.shuttleWefts[i];
+      if (!w.active) continue;
+      var weftRect = {
+        x: w.x - (w.length || 48) * 0.5,
+        y: w.y - 6,
+        width: w.length || 48,
+        height: 12
+      };
+      resolveCircleRect(this.player, weftRect);
+    }
   };
 
   Engine.prototype.collidesObstacle = function (cx, cy, radius) {
