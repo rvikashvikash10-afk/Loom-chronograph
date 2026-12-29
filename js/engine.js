@@ -191,7 +191,7 @@
     this._boundPointerDown = this.handlePointerDown.bind(this);
     this._boundResize = this.handleResize.bind(this);
     this._boundVisibilityChange = this.handleVisibilityChange.bind(this);
-    this._boundBlur = this.clearKeys.bind(this);
+    this._boundBlur = this.handleBlur.bind(this);
 
     this.loadLevel(0, { preserveScore: false });
     this.attachEvents();
@@ -242,11 +242,18 @@
     this.keys = {};
   };
 
+  Engine.prototype.handleBlur = function () {
+    this.clearKeys();
+    this.accumulator = 0;
+    if (isPlayingState(this.state) || isIntroState(this.state)) {
+      this.pause();
+    }
+  };
+
   Engine.prototype.handleVisibilityChange = function () {
     if (!root.document) return;
     if (root.document.hidden) {
-      this.clearKeys();
-      this.accumulator = 0;
+      this.handleBlur();
     } else {
       this.lastFrameTime = 0;
       this.accumulator = 0;
@@ -671,8 +678,9 @@
         }
       }
 
-      // Initialize intro timer only on fresh entry (not when resuming from PAUSED).
-      if (isIntroState(nextState) && fromState !== STATES.PAUSED) {
+      // Initialize intro timer only on fresh entry or restart (not when resuming a paused intro).
+      var isResumingIntro = fromState === STATES.PAUSED && this.previousState === null;
+      if (isIntroState(nextState) && !isResumingIntro) {
         this.introTimer = 0;
         var targetLevel = nextState === STATES.L2_INTRO ? 1 : 0;
         this.loadLevel(targetLevel, { preserveScore: Boolean(opts.preserveScore) });
@@ -743,6 +751,21 @@
     if (!opts.preserveScore) {
       this.score = 0;
     }
+
+    // Cleanly reset transient FX, feedback, and input buffer on level load / rapid restart.
+    this.fx.sparks = [];
+    this.fx.trails = [];
+    this.fx.beatPulses = [];
+    this.fx.lastBeatStep = -1;
+    this.fx.trailTimer = 0;
+    this.feedback.flashTimer = 0;
+    this.feedback.hitchTimer = 0;
+    this.feedback.reason = '';
+    this.inputBuffer.text = '';
+    this.inputBuffer.locked = false;
+    this.inputBuffer.lockTimer = 0;
+    this.inputBuffer.lastResult = null;
+    this.inputBuffer.focus = null;
 
     this.emitHud();
   };

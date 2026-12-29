@@ -57,6 +57,21 @@
 
     var renderer = new Game.Renderer(canvas, Game.Levels.WORLD);
     var introRafId = null;
+    var isComposing = false;
+
+    root.addEventListener('compositionstart', function () {
+      isComposing = true;
+    });
+    root.addEventListener('compositionend', function () {
+      isComposing = false;
+    });
+
+    // Recover keyboard focus cleanly when clicking the game canvas.
+    canvas.addEventListener('pointerdown', function () {
+      if (document.activeElement && typeof document.activeElement.blur === 'function' && document.activeElement !== document.body) {
+        document.activeElement.blur();
+      }
+    });
 
     function syncMuteButton() {
       var muted = Game.Audio.isMuted();
@@ -301,8 +316,11 @@
       syncDebugButton(enabled);
     });
 
-    // Global keyboard shortcuts & typing buffer capture respecting transition locks.
+    // Global keyboard shortcuts & typing buffer capture respecting transition locks and IME.
     root.addEventListener('keydown', function (event) {
+      if (isComposing || event.isComposing || event.keyCode === 229) {
+        return;
+      }
       var inPlay = engine.state === S.PLAYING_L1 || engine.state === S.PLAYING_L2;
 
       if (event.code === 'Backspace' && inPlay) {
