@@ -171,6 +171,13 @@
       hitchTimer: 0,
       reason: ''
     };
+    this.fx = {
+      sparks: [],
+      trails: [],
+      beatPulses: [],
+      lastBeatStep: -1,
+      trailTimer: 0
+    };
 
     this._boundLoop = this.loop.bind(this);
     this._boundKeyDown = this.handleKeyDown.bind(this);
@@ -420,6 +427,49 @@
     this.emitHud();
   };
 
+  Engine.prototype.spawnSyncSparks = function (x, y, color) {
+    var count = 10;
+    for (var i = 0; i < count; i += 1) {
+      var angle = (Math.PI * 2 * i) / count + (i % 2) * 0.18;
+      var speed = 75 + (i % 3) * 38;
+      this.fx.sparks.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0.42,
+        maxLife: 0.42,
+        size: 2.2 + (i % 2) * 1.1,
+        color: color || '#e8c46e'
+      });
+    }
+  };
+
+  Engine.prototype.updateFx = function (dt) {
+    var i;
+    for (i = this.fx.sparks.length - 1; i >= 0; i -= 1) {
+      var s = this.fx.sparks[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vx *= 0.94;
+      s.vy *= 0.94;
+      s.life -= dt;
+      if (s.life <= 0) this.fx.sparks.splice(i, 1);
+    }
+
+    for (i = this.fx.trails.length - 1; i >= 0; i -= 1) {
+      var t = this.fx.trails[i];
+      t.life -= dt;
+      if (t.life <= 0) this.fx.trails.splice(i, 1);
+    }
+
+    for (i = this.fx.beatPulses.length - 1; i >= 0; i -= 1) {
+      var p = this.fx.beatPulses[i];
+      p.life -= dt;
+      if (p.life <= 0) this.fx.beatPulses.splice(i, 1);
+    }
+  };
+
   Engine.prototype.syncRelay = function (relay, bonus) {
     if (!relay || relay.synced) return false;
     relay.synced = true;
@@ -440,6 +490,7 @@
     }
 
     if (this.audio) this.audio.playPickup();
+    this.spawnSyncSparks(relay.x, relay.y, relay.chute === 'B' ? '#d16a52' : '#e8c46e');
     if (this.getRemainingMarkers() === 0 && this.relays.length > 0) {
       this.nextLevel();
     }
@@ -843,7 +894,8 @@
       obstacles: this.obstacles,
       pointer: this.pointer,
       inputBuffer: this.inputBuffer,
-      feedback: this.feedback
+      feedback: this.feedback,
+      fx: this.fx
     };
   };
 
@@ -899,7 +951,8 @@
 
     // Advance split lap-hand chronograph phase.
     if (this.lapHand && this.lapHand.running) {
-      var lapsPerSecond = ((this.lapHand.bpm / 60) / (this.lapHand.beatsPerLap || 4)) * hitchScale;
+      var beats = this.lapHand.beatsPerLap || 4;
+      var lapsPerSecond = ((this.lapHand.bpm / 60) / beats) * hitchScale;
       var nextPhase = this.lapHand.phase + lapsPerSecond * dt;
       if (nextPhase >= 1) {
         this.lapHand.lapCount += Math.floor(nextPhase);
@@ -907,7 +960,20 @@
       }
       this.lapHand.phase = nextPhase;
       this.lapHand.splitPhase = (nextPhase + this.lapHand.splitOffset) % 1;
+
+      var beatStep = Math.floor(nextPhase * beats);
+      if (beatStep !== this.fx.lastBeatStep) {
+        this.fx.lastBeatStep = beatStep;
+        this.fx.beatPulses.push({
+          x: this.world.width * 0.5,
+          y: 36,
+          life: 0.55,
+          maxLife: 0.55
+        });
+      }
     }
+
+    this.updateFx(dt);
 
     var moveX = 0;
     var moveY = 0;
@@ -925,6 +991,19 @@
 
     this.player.vx = moveX * this.player.speed * hitchScale;
     this.player.vy = moveY * this.player.speed * hitchScale;
+
+    if (moveX !== 0 || moveY !== 0) {
+      this.fx.trailTimer += dt;
+      if (this.fx.trailTimer >= 0.03) {
+        this.fx.trailTimer = 0;
+        this.fx.trails.push({
+          x: this.player.x,
+          y: this.player.y,
+          life: 0.36,
+          maxLife: 0.36
+        });
+      }
+    }
 
     // Tick warp tangle cooldowns.
     for (var wt = 0; wt < this.warpTangles.length; wt += 1) {

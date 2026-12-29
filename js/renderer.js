@@ -345,14 +345,33 @@
 
     if (snapshot.obstacles) {
       this.drawTangledWarpHazards(ctx, snapshot.obstacles, snapshot.time, pal);
+      if (snapshot.player) {
+        this.drawTangleProximityIndicators(ctx, snapshot.player, snapshot.obstacles, snapshot.time, pal);
+      }
+    }
+
+    if (snapshot.fx && snapshot.fx.trails) {
+      this.drawShuttleTrails(ctx, snapshot.fx.trails, pal);
     }
 
     if (snapshot.markers) {
       this.drawRelayBeatRings(ctx, snapshot.markers, snapshot.time, pal);
     }
 
+    if (snapshot.fx && snapshot.fx.sparks) {
+      this.drawSyncSparks(ctx, snapshot.fx.sparks);
+    }
+
     if (snapshot.inputBuffer && snapshot.inputBuffer.focus) {
       this.drawFocusHighlight(ctx, snapshot.inputBuffer.focus, snapshot.time, pal);
+    }
+
+    if (snapshot.fx && snapshot.fx.beatPulses) {
+      this.drawMasterBeatPulses(ctx, snapshot.fx.beatPulses, pal);
+    }
+
+    if (snapshot.chuteThroughput) {
+      this.drawChuteBalanceArrows(ctx, snapshot.chuteThroughput, pal);
     }
 
     if (snapshot.lapHand) {
@@ -991,6 +1010,100 @@
     bot.addColorStop(1, 'rgba(30, 18, 9, 0.22)');
     ctx.fillStyle = bot;
     ctx.fillRect(0, h - 14, w, 14);
+  };
+
+  Renderer.prototype.drawMasterBeatPulses = function (ctx, pulses, pal) {
+    for (var i = 0; i < pulses.length; i += 1) {
+      var p = pulses[i];
+      var progress = 1 - p.life / (p.maxLife || 0.55);
+      var r = 16 + progress * 34;
+      ctx.save();
+      ctx.strokeStyle = pal.brass.bright;
+      ctx.globalAlpha = (1 - progress) * 0.55;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  Renderer.prototype.drawShuttleTrails = function (ctx, trails, pal) {
+    if (trails.length < 2) return;
+    ctx.save();
+    for (var i = 1; i < trails.length; i += 1) {
+      var prev = trails[i - 1];
+      var curr = trails[i];
+      var alpha = Math.max(0, curr.life / (curr.maxLife || 0.36));
+      ctx.strokeStyle = pal.brass.mid;
+      ctx.globalAlpha = alpha * 0.45;
+      ctx.lineWidth = 1.5 + alpha * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(prev.x, prev.y);
+      ctx.lineTo(curr.x, curr.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  Renderer.prototype.drawSyncSparks = function (ctx, sparks) {
+    ctx.save();
+    for (var i = 0; i < sparks.length; i += 1) {
+      var s = sparks[i];
+      var alpha = Math.max(0, s.life / (s.maxLife || 0.42));
+      ctx.fillStyle = s.color || '#e8c46e';
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size * alpha + 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  Renderer.prototype.drawChuteBalanceArrows = function (ctx, tp, pal) {
+    var cx = this.world.width * 0.5;
+    var cy = 36;
+    var delta = tp.balanceDelta || 0;
+
+    ctx.save();
+    // Left arrow (Chute A)
+    ctx.fillStyle = delta > 0 ? pal.leftChute.bright : 'rgba(79, 134, 189, 0.25)';
+    ctx.beginPath();
+    ctx.moveTo(cx - 44, cy);
+    ctx.lineTo(cx - 30, cy - 7);
+    ctx.lineTo(cx - 30, cy + 7);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right arrow (Chute B)
+    ctx.fillStyle = delta < 0 ? pal.rightChute.bright : 'rgba(209, 106, 82, 0.25)';
+    ctx.beginPath();
+    ctx.moveTo(cx + 44, cy);
+    ctx.lineTo(cx + 30, cy - 7);
+    ctx.lineTo(cx + 30, cy + 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  };
+
+  Renderer.prototype.drawTangleProximityIndicators = function (ctx, player, tangles, time, pal) {
+    var threshold = 48;
+    for (var i = 0; i < tangles.length; i += 1) {
+      var t = tangles[i];
+      var cx = Math.max(t.x, Math.min(player.x, t.x + t.width));
+      var cy = Math.max(t.y, Math.min(player.y, t.y + t.height));
+      var dist = Math.hypot(player.x - cx, player.y - cy) - player.radius;
+      if (dist <= threshold) {
+        var intensity = 1 - Math.max(0, dist) / threshold;
+        ctx.save();
+        ctx.strokeStyle = pal.hazard.threadLight;
+        ctx.globalAlpha = (0.35 + Math.sin(time * 10) * 0.2) * intensity;
+        ctx.lineWidth = 2.5;
+        this.pathRoundedRect(ctx, t.x - 5, t.y - 5, t.width + 10, t.height + 10, 9);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
   };
 
   Renderer.prototype.drawLapHandDial = function (ctx, lapHand, pal) {
