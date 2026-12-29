@@ -1,6 +1,7 @@
 /**
- * engine.js — Core simulation loop, state machine, and input layer (Phase 1 Skeleton)
- * Fixed-timestep update loop decoupled from DOM rendering details.
+ * engine.js — Core simulation loop & guarded 8-state FSM (Phase 4)
+ * States: TITLE, L1_INTRO, PLAYING_L1, L2_INTRO, PLAYING_L2, PAUSED, WIN, LOSE
+ * Enforces explicit transition table, re-entrancy lock, and timed cooldown locks.
  */
 (function (root) {
   'use strict';
@@ -9,6 +10,41 @@
   var MAX_FRAME_DT = 0.05;
   var MAX_SUBSTEPS = 5;
   var WALL_PADDING = 14;
+  var INTRO_DURATION = 2.2;
+
+  var STATES = Object.freeze({
+    TITLE: 'TITLE',
+    L1_INTRO: 'L1_INTRO',
+    PLAYING_L1: 'PLAYING_L1',
+    L2_INTRO: 'L2_INTRO',
+    PLAYING_L2: 'PLAYING_L2',
+    PAUSED: 'PAUSED',
+    WIN: 'WIN',
+    LOSE: 'LOSE'
+  });
+
+  var TRANSITIONS = Object.freeze({
+    TITLE: [STATES.L1_INTRO, STATES.L2_INTRO],
+    L1_INTRO: [STATES.PLAYING_L1, STATES.PAUSED, STATES.TITLE],
+    PLAYING_L1: [STATES.L2_INTRO, STATES.PAUSED, STATES.LOSE, STATES.TITLE],
+    L2_INTRO: [STATES.PLAYING_L2, STATES.PAUSED, STATES.TITLE],
+    PLAYING_L2: [STATES.WIN, STATES.PAUSED, STATES.LOSE, STATES.TITLE],
+    PAUSED: [STATES.L1_INTRO, STATES.PLAYING_L1, STATES.L2_INTRO, STATES.PLAYING_L2, STATES.TITLE],
+    WIN: [STATES.TITLE, STATES.L1_INTRO, STATES.L2_INTRO],
+    LOSE: [STATES.TITLE, STATES.L1_INTRO, STATES.L2_INTRO]
+  });
+
+  // Minimum seconds a newly entered state stays locked against rapid double-inputs.
+  var STATE_LOCKS = Object.freeze({
+    TITLE: 0.15,
+    L1_INTRO: 0.35,
+    PLAYING_L1: 0.12,
+    L2_INTRO: 0.35,
+    PLAYING_L2: 0.12,
+    PAUSED: 0.18,
+    WIN: 0.45,
+    LOSE: 0.45
+  });
 
   function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
@@ -22,6 +58,14 @@
     return dx * dx + dy * dy < r * r;
   }
 
+  function isPlayingState(state) {
+    return state === STATES.PLAYING_L1 || state === STATES.PLAYING_L2;
+  }
+
+  function isIntroState(state) {
+    return state === STATES.L1_INTRO || state === STATES.L2_INTRO;
+  }
+
   function Engine(options) {
     var opts = options || {};
     this.levels = opts.levels;
@@ -32,7 +76,20 @@
     this.onStateChange = typeof opts.onStateChange === 'function' ? opts.onStateChange : function () {};
     this.onHudUpdate = typeof opts.onHudUpdate === 'function' ? opts.onHudUpdate : function () {};
 
-    this.state = 'menu';
+    this.STATES = STATES;
+    this.TRANSITIONS = TRANSITIONS;
+
+    this.state = STATES.TITLE;
+    this.previousState = null;
+    this.stateTime = 0;
+    this.transitionLock = 0;
+    this._isTransitioning = false;
+    this.lastRejectedTransition = null;
+    this.stateHistory = [STATES.TITLE];
+
+    this.introTimer = 0;
+    this.introDuration = INTRO_DURATION;
+
     this.levelIndex = 0;
     this.level = null;
     this.player = { x: 480, y: 270, prevX: 480, prevY: 270, vx: 0, vy: 0, radius: 16, speed: 280 };
@@ -74,6 +131,9 @@
     this.emitHud();
     this.emitState();
   }
+
+  Engine.STATES = STATES;
+  Engine.TRANSITIONS = TRANSITIONS;
 
   Engine.prototype.attachEvents = function () {
     root.addEventListener('keydown', this._boundKeyDown);
@@ -155,6 +215,83 @@
     }
   };
 
+  Engine.prototype.canTransition = function (nextState) {
+    if (this._isTransitioning) return false;
+    if (this.transitionLock > 0) return false;
+    if (!STATES[nextState]) return false;
+    if (this.state === nextState) return false;
+
+    var allowed = TRANSITIONS[this.state] || [];
+    return allowed.indexOf(nextState) !== -1;
+  };
+
+  Engine.prototype.isTransitionLocked = function () {
+    return this._isTransitioning || this.transitionLock > 0;
+  };
+
+  Engine.prototype.transitionTo = function (nextState, options) {
+    var opts = options || {};
+    var fromState = this.state;
+
+    if (!this.canTransition(nextState)) {
+      var reason = this._isTransitioning
+        ? 'reentrant'
+        : this.transitionLock > 0
+          ? 'cooldown(' + this.transitionLock.toFixed(2) + 's)'
+          : 'disallowed';
+      this.lastRejectedTransition = fromState + '->' + nextState + ' [' + reason + ']';
+      return false;
+    }
+
+    this._isTransitioning = true;
+    try {
+      this.lastRejectedTransition = null;
+
+      // Preserve the exact active state when pausing so Resume restores intros or play cleanly.
+      if (nextState === STATES.PAUSED) {
+        this.previousState = fromState;
+      } else if (fromState === STATES.PAUSED && nextState === this.previousState) {
+        // Resuming the paused state.
+        this.previousState = null;
+      } else {
+        this.previousState = fromState;
+      }
+
+      this.state = nextState;
+      this.stateTime = 0;
+      this.transitionLock = STATE_LOCKS[nextState] || 0;
+      this.accumulator = 0;
+
+      // Clear held inputs on any state change involving non-playing screens.
+      if (!isPlayingState(nextState) || !isPlayingState(fromState)) {
+        this.clearKeys();
+      }
+
+      // Initialize intro timer only on fresh entry (not when resuming from PAUSED).
+      if (isIntroState(nextState) && fromState !== STATES.PAUSED) {
+        this.introTimer = 0;
+        var targetLevel = nextState === STATES.L2_INTRO ? 1 : 0;
+        this.loadLevel(targetLevel, { preserveScore: Boolean(opts.preserveScore) });
+      }
+
+      if (nextState === STATES.TITLE) {
+        this.introTimer = 0;
+        this.loadLevel(this.levelIndex, { preserveScore: false });
+      }
+
+      this.stateHistory.push(nextState);
+      if (this.stateHistory.length > 6) {
+        this.stateHistory.shift();
+      }
+
+      this.emitState();
+      this.emitHud();
+      return true;
+    } finally {
+      this._isTransitioning = false;
+    }
+  };
+
   Engine.prototype.loadLevel = function (index, options) {
     var opts = options || {};
     var count = this.levels.getCount();
@@ -203,75 +340,113 @@
   };
 
   Engine.prototype.selectLevel = function (index) {
+    if (this.state !== STATES.TITLE) return false;
     this.loadLevel(index, { preserveScore: false });
-  };
-
-  Engine.prototype.setState = function (nextState) {
-    if (this.state === nextState) return;
-    this.state = nextState;
-    this.emitState();
-    this.emitHud();
+    return true;
   };
 
   Engine.prototype.start = function () {
+    var targetIntro = this.levelIndex === 1 ? STATES.L2_INTRO : STATES.L1_INTRO;
+    if (!this.canTransition(targetIntro)) return false;
     if (this.audio) {
       this.audio.unlock();
       this.audio.playStart();
     }
-    this.loadLevel(this.levelIndex, { preserveScore: false });
-    this.setState('playing');
+    return this.transitionTo(targetIntro, { preserveScore: false });
+  };
+
+  Engine.prototype.beginActiveLevel = function () {
+    var targetPlay = this.state === STATES.L1_INTRO
+      ? STATES.PLAYING_L1
+      : this.state === STATES.L2_INTRO
+        ? STATES.PLAYING_L2
+        : null;
+    if (!targetPlay || !this.canTransition(targetPlay)) return false;
+    if (this.audio) {
+      this.audio.unlock();
+      this.audio.playClick();
+    }
+    return this.transitionTo(targetPlay);
   };
 
   Engine.prototype.restart = function () {
+    var targetIntro;
+    if (this.state === STATES.WIN) {
+      targetIntro = STATES.L1_INTRO;
+    } else if (this.state === STATES.PAUSED) {
+      targetIntro = (this.previousState === STATES.L2_INTRO || this.previousState === STATES.PLAYING_L2)
+        ? STATES.L2_INTRO
+        : STATES.L1_INTRO;
+    } else {
+      targetIntro = this.levelIndex === 1 ? STATES.L2_INTRO : STATES.L1_INTRO;
+    }
+
+    if (!this.canTransition(targetIntro)) return false;
     if (this.audio) {
       this.audio.unlock();
       this.audio.playStart();
     }
-    this.loadLevel(this.levelIndex, { preserveScore: false });
-    this.setState('playing');
+    return this.transitionTo(targetIntro, { preserveScore: false });
   };
 
   Engine.prototype.pause = function () {
-    if (this.state !== 'playing') return;
+    if (!this.canTransition(STATES.PAUSED)) return false;
     if (this.audio) this.audio.playPause();
-    this.setState('paused');
+    return this.transitionTo(STATES.PAUSED);
   };
 
   Engine.prototype.resume = function () {
-    if (this.state !== 'paused') return;
+    if (this.state !== STATES.PAUSED || !this.previousState) return false;
+    var restoreState = this.previousState;
+    if (!this.canTransition(restoreState)) return false;
     if (this.audio) this.audio.playClick();
     this.lastFrameTime = 0;
     this.accumulator = 0;
-    this.setState('playing');
+    return this.transitionTo(restoreState);
   };
 
   Engine.prototype.togglePause = function () {
-    if (this.state === 'playing') {
-      this.pause();
-    } else if (this.state === 'paused') {
-      this.resume();
+    if (this.state === STATES.PAUSED) {
+      return this.resume();
     }
+    if (isPlayingState(this.state) || isIntroState(this.state)) {
+      return this.pause();
+    }
+    return false;
   };
 
   Engine.prototype.goToMenu = function () {
+    if (!this.canTransition(STATES.TITLE)) return false;
     if (this.audio) this.audio.playClick();
-    this.loadLevel(this.levelIndex, { preserveScore: false });
-    this.setState('menu');
+    return this.transitionTo(STATES.TITLE);
   };
 
   Engine.prototype.nextLevel = function () {
-    if (this.audio) {
-      this.audio.unlock();
-      this.audio.playStart();
+    if (this.state === STATES.PLAYING_L1 && this.canTransition(STATES.L2_INTRO)) {
+      if (this.audio) this.audio.playLevelComplete();
+      return this.transitionTo(STATES.L2_INTRO, { preserveScore: true });
     }
-    var nextIndex = (this.levelIndex + 1) % this.levels.getCount();
-    this.loadLevel(nextIndex, { preserveScore: nextIndex !== 0 });
-    this.setState('playing');
+    if (this.state === STATES.PLAYING_L2 && this.canTransition(STATES.WIN)) {
+      if (this.audio) this.audio.playLevelComplete();
+      return this.transitionTo(STATES.WIN);
+    }
+    return false;
+  };
+
+  Engine.prototype.triggerWin = function () {
+    if (!this.canTransition(STATES.WIN)) return false;
+    if (this.audio) this.audio.playLevelComplete();
+    return this.transitionTo(STATES.WIN);
+  };
+
+  Engine.prototype.triggerLose = function () {
+    if (!this.canTransition(STATES.LOSE)) return false;
+    if (this.audio) this.audio.playGameOver();
+    return this.transitionTo(STATES.LOSE);
   };
 
   Engine.prototype.triggerGameOver = function () {
-    if (this.audio) this.audio.playGameOver();
-    this.setState('gameover');
+    return this.triggerLose();
   };
 
   Engine.prototype.toggleDebug = function () {
@@ -290,6 +465,15 @@
   Engine.prototype.getSnapshot = function () {
     return {
       state: this.state,
+      previousState: this.previousState,
+      stateTime: this.stateTime,
+      transitionLock: this.transitionLock,
+      isLocked: this.isTransitionLocked(),
+      lastRejectedTransition: this.lastRejectedTransition,
+      stateHistory: this.stateHistory.slice(),
+      introTimer: this.introTimer,
+      introDuration: this.introDuration,
+      introProgress: clamp(this.introTimer / this.introDuration, 0, 1),
       time: this.time,
       fps: this.fps,
       alpha: this.timing.alpha,
@@ -317,9 +501,24 @@
 
   Engine.prototype.update = function (dt) {
     this.time += dt;
+    this.stateTime += dt;
+    if (this.transitionLock > 0) {
+      this.transitionLock = Math.max(0, this.transitionLock - dt);
+    }
+
     this.player.prevX = this.player.x;
     this.player.prevY = this.player.y;
-    if (this.state !== 'playing') return;
+
+    if (isIntroState(this.state)) {
+      this.introTimer = Math.min(this.introDuration, this.introTimer + dt);
+      if (this.introTimer >= this.introDuration) {
+        var playState = this.state === STATES.L1_INTRO ? STATES.PLAYING_L1 : STATES.PLAYING_L2;
+        this.transitionTo(playState);
+      }
+      return;
+    }
+
+    if (!isPlayingState(this.state)) return;
 
     var moveX = 0;
     var moveY = 0;
@@ -387,8 +586,7 @@
     if (pickedAny) {
       this.emitHud();
       if (this.getRemainingMarkers() === 0 && this.markers.length > 0) {
-        if (this.audio) this.audio.playLevelComplete();
-        this.setState('level_complete');
+        this.nextLevel();
       }
     }
   };
@@ -426,7 +624,6 @@
       steps += 1;
     }
 
-    // Drop residual backlog if MAX_SUBSTEPS was hit to prevent spiral of death.
     if (steps === MAX_SUBSTEPS && this.accumulator >= FIXED_DT) {
       this.accumulator = 0;
       clamped = true;

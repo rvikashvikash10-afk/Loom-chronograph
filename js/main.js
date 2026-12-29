@@ -1,6 +1,7 @@
 /**
- * main.js — Application bootstrap & UI wiring (Phase 1 Skeleton)
- * Connects DOM controls and overlays to Engine, Renderer, Levels, and Audio.
+ * main.js — Application bootstrap & UI wiring (Phase 4)
+ * Connects DOM controls and overlays to the 8-state Engine FSM:
+ * TITLE, L1_INTRO, PLAYING_L1, L2_INTRO, PLAYING_L2, PAUSED, WIN, LOSE.
  */
 (function (root) {
   'use strict';
@@ -10,6 +11,8 @@
     if (!Game || !Game.Audio || !Game.Levels || !Game.Renderer || !Game.Engine) {
       throw new Error('Required game modules failed to load. Check script order in index.html.');
     }
+
+    var S = Game.Engine.STATES;
 
     var canvas = document.getElementById('game-canvas');
     var hudLevel = document.getElementById('hud-level');
@@ -22,18 +25,26 @@
     var btnPause = document.getElementById('btn-pause');
 
     var levelButtonsContainer = document.getElementById('level-buttons');
-    var completeSummary = document.getElementById('complete-summary');
-    var gameoverSummary = document.getElementById('gameover-summary');
-    var btnNextLevel = document.getElementById('btn-next-level');
+    var introEyebrow = document.getElementById('intro-eyebrow');
+    var introTitle = document.getElementById('intro-title');
+    var introCopy = document.getElementById('intro-copy');
+    var introProgressFill = document.getElementById('intro-progress-fill');
 
-    var overlays = {
-      menu: document.getElementById('overlay-menu'),
-      paused: document.getElementById('overlay-pause'),
-      level_complete: document.getElementById('overlay-complete'),
-      gameover: document.getElementById('overlay-gameover')
+    var pauseEyebrow = document.getElementById('pause-eyebrow');
+    var pauseCopy = document.getElementById('pause-copy');
+    var winSummary = document.getElementById('win-summary');
+    var loseSummary = document.getElementById('lose-summary');
+
+    var overlayEls = {
+      title: document.getElementById('overlay-title'),
+      intro: document.getElementById('overlay-intro'),
+      pause: document.getElementById('overlay-pause'),
+      win: document.getElementById('overlay-win'),
+      lose: document.getElementById('overlay-lose')
     };
 
     var renderer = new Game.Renderer(canvas, Game.Levels.WORLD);
+    var introRafId = null;
 
     function syncMuteButton() {
       var muted = Game.Audio.isMuted();
@@ -45,10 +56,20 @@
       btnDebug.setAttribute('aria-pressed', String(enabled));
     }
 
+    function mapStateToOverlayKey(state) {
+      if (state === S.TITLE) return 'title';
+      if (state === S.L1_INTRO || state === S.L2_INTRO) return 'intro';
+      if (state === S.PAUSED) return 'pause';
+      if (state === S.WIN) return 'win';
+      if (state === S.LOSE) return 'lose';
+      return null;
+    }
+
     function setActiveOverlay(state) {
-      Object.keys(overlays).forEach(function (key) {
-        var el = overlays[key];
-        var shouldShow = key === state;
+      var activeKey = mapStateToOverlayKey(state);
+      Object.keys(overlayEls).forEach(function (key) {
+        var el = overlayEls[key];
+        var shouldShow = key === activeKey;
         if (shouldShow) {
           el.hidden = false;
           el.classList.add('is-visible');
@@ -57,6 +78,27 @@
           el.hidden = true;
         }
       });
+    }
+
+    function stopIntroBarLoop() {
+      if (introRafId !== null) {
+        root.cancelAnimationFrame(introRafId);
+        introRafId = null;
+      }
+    }
+
+    function updateIntroBarLoop() {
+      stopIntroBarLoop();
+      function tick() {
+        var snap = engine.getSnapshot();
+        if (snap.state !== S.L1_INTRO && snap.state !== S.L2_INTRO) {
+          introRafId = null;
+          return;
+        }
+        introProgressFill.style.width = (snap.introProgress * 100).toFixed(1) + '%';
+        introRafId = root.requestAnimationFrame(tick);
+      }
+      introRafId = root.requestAnimationFrame(tick);
     }
 
     function updateLevelChips(activeIndex) {
@@ -69,7 +111,7 @@
     function updateHud(snapshot) {
       hudLevel.textContent = (snapshot.levelIndex + 1) + ' / ' + snapshot.levelCount;
       hudScore.textContent = String(snapshot.score);
-      hudState.textContent = snapshot.state.replace('_', ' ').toUpperCase();
+      hudState.textContent = snapshot.state;
       footerLevelName.textContent = snapshot.level ? snapshot.level.name : 'Ready';
       updateLevelChips(snapshot.levelIndex);
     }
@@ -77,17 +119,39 @@
     function updateStateUi(snapshot) {
       setActiveOverlay(snapshot.state);
 
-      var canPause = snapshot.state === 'playing' || snapshot.state === 'paused';
-      btnPause.disabled = !canPause;
-      btnPause.textContent = snapshot.state === 'paused' ? 'Resume' : 'Pause';
+      var canPause =
+        snapshot.state === S.PLAYING_L1 ||
+        snapshot.state === S.PLAYING_L2 ||
+        snapshot.state === S.L1_INTRO ||
+        snapshot.state === S.L2_INTRO ||
+        snapshot.state === S.PAUSED;
 
-      if (snapshot.state === 'level_complete') {
-        var isLastLevel = snapshot.levelIndex === snapshot.levelCount - 1;
-        completeSummary.textContent =
-          'Cleared ' + snapshot.level.name + ' with score ' + snapshot.score + '.';
-        btnNextLevel.textContent = isLastLevel ? 'Play From Level 1' : 'Next Level';
-      } else if (snapshot.state === 'gameover') {
-        gameoverSummary.textContent = 'Final score: ' + snapshot.score;
+      btnPause.disabled = !canPause;
+      btnPause.textContent = snapshot.state === S.PAUSED ? 'Resume' : 'Pause';
+
+      if (snapshot.state === S.L1_INTRO || snapshot.state === S.L2_INTRO) {
+        introEyebrow.textContent = snapshot.state;
+        introTitle.textContent = snapshot.level ? snapshot.level.name : snapshot.state;
+        introCopy.textContent =
+          (snapshot.level && snapshot.level.introSubtitle) ||
+          'Clear all relay beat rings on the loom.';
+        introProgressFill.style.width = (snapshot.introProgress * 100).toFixed(1) + '%';
+        updateIntroBarLoop();
+      } else {
+        stopIntroBarLoop();
+      }
+
+      if (snapshot.state === S.PAUSED) {
+        pauseEyebrow.textContent = 'PAUSED · ' + (snapshot.previousState || '');
+        pauseCopy.textContent =
+          'Paused during ' + (snapshot.previousState || 'play') + '. Press P, Esc, or Resume to continue.';
+      } else if (snapshot.state === S.WIN) {
+        winSummary.textContent =
+          'Cleared both loft stages with a final score of ' + snapshot.score + '.';
+      } else if (snapshot.state === S.LOSE) {
+        loseSummary.textContent =
+          'Ended during ' + (snapshot.level ? snapshot.level.name : 'run') +
+          ' with score ' + snapshot.score + '.';
       }
     }
 
@@ -119,6 +183,14 @@
       engine.start();
     });
 
+    document.getElementById('btn-begin-level').addEventListener('click', function () {
+      engine.beginActiveLevel();
+    });
+
+    document.getElementById('btn-title-intro').addEventListener('click', function () {
+      engine.goToMenu();
+    });
+
     document.getElementById('btn-resume').addEventListener('click', function () {
       engine.resume();
     });
@@ -131,19 +203,19 @@
       engine.goToMenu();
     });
 
-    btnNextLevel.addEventListener('click', function () {
-      engine.nextLevel();
-    });
-
-    document.getElementById('btn-replay-level').addEventListener('click', function () {
+    document.getElementById('btn-play-again-win').addEventListener('click', function () {
       engine.restart();
     });
 
-    document.getElementById('btn-retry').addEventListener('click', function () {
+    document.getElementById('btn-title-win').addEventListener('click', function () {
+      engine.goToMenu();
+    });
+
+    document.getElementById('btn-retry-lose').addEventListener('click', function () {
       engine.restart();
     });
 
-    document.getElementById('btn-menu-gameover').addEventListener('click', function () {
+    document.getElementById('btn-title-lose').addEventListener('click', function () {
       engine.goToMenu();
     });
 
@@ -162,16 +234,14 @@
       syncDebugButton(enabled);
     });
 
-    // Global keyboard shortcuts.
+    // Global keyboard shortcuts respecting transition locks.
     root.addEventListener('keydown', function (event) {
       if (event.repeat) return;
 
       switch (event.code) {
         case 'KeyP':
         case 'Escape':
-          if (engine.state === 'playing' || engine.state === 'paused') {
-            engine.togglePause();
-          }
+          engine.togglePause();
           break;
         case 'KeyM':
           Game.Audio.unlock();
@@ -179,7 +249,11 @@
           syncMuteButton();
           break;
         case 'KeyR':
-          if (engine.state === 'playing' || engine.state === 'paused' || engine.state === 'level_complete' || engine.state === 'gameover') {
+          if (
+            engine.state === S.PAUSED ||
+            engine.state === S.WIN ||
+            engine.state === S.LOSE
+          ) {
             engine.restart();
           }
           break;
@@ -187,16 +261,32 @@
           event.preventDefault();
           syncDebugButton(engine.toggleDebug());
           break;
+        case 'F7':
+          if (engine.debug) {
+            event.preventDefault();
+            if (engine.state === S.PLAYING_L1) {
+              engine.nextLevel();
+            } else {
+              engine.triggerWin();
+            }
+          }
+          break;
+        case 'F8':
+          if (engine.debug) {
+            event.preventDefault();
+            engine.triggerLose();
+          }
+          break;
         case 'Enter':
         case 'Space':
           if (event.target && event.target.tagName === 'BUTTON') {
             break;
           }
-          if (engine.state === 'menu') {
+          if (engine.state === S.TITLE) {
             engine.start();
-          } else if (engine.state === 'level_complete') {
-            engine.nextLevel();
-          } else if (engine.state === 'gameover') {
+          } else if (engine.state === S.L1_INTRO || engine.state === S.L2_INTRO) {
+            engine.beginActiveLevel();
+          } else if (engine.state === S.WIN || engine.state === S.LOSE) {
             engine.restart();
           }
           break;
@@ -211,7 +301,6 @@
     updateHud(engine.getSnapshot());
     updateStateUi(engine.getSnapshot());
 
-    // Expose handle for quick DevTools inspection during development.
     Game.app = {
       engine: engine,
       renderer: renderer,

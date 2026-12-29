@@ -120,6 +120,7 @@
     {
       id: 'level-1',
       name: 'Loft 01 — Morning Linen',
+      introSubtitle: 'Clear all three brass relay beat rings to advance to Loft 02.',
       theme: makeTheme({
         linenLight: '#f4ebd8',
         linenMid: '#e8dac0',
@@ -139,6 +140,7 @@
     {
       id: 'level-2',
       name: 'Loft 02 — Indigo & Madder',
+      introSubtitle: 'Navigate the split tangled warp to clear the final four relay rings.',
       theme: makeTheme({
         linenLight: '#f1e6d2',
         linenMid: '#e3d2b5',
@@ -155,30 +157,6 @@
       obstacles: [
         { x: 458, y: 80, width: 44, height: 148, kind: 'tangled_warp' },
         { x: 458, y: 312, width: 44, height: 148, kind: 'tangled_warp' }
-      ]
-    },
-    {
-      id: 'level-3',
-      name: 'Loft 03 — Gilded Tapestry',
-      theme: makeTheme({
-        linenLight: '#f0e3ca',
-        linenMid: '#dfd0b0',
-        linenShade: '#c6b08a',
-        timberMid: '#4c3020',
-        accent: '#cf9b3a'
-      }),
-      playerSpawn: { x: 480, y: 270, radius: 16, speed: 320 },
-      markers: [
-        { id: 'm1', x: 165, y: 115, radius: 12, value: 200 },
-        { id: 'm2', x: 795, y: 115, radius: 12, value: 200 },
-        { id: 'm3', x: 165, y: 425, radius: 12, value: 200 },
-        { id: 'm4', x: 795, y: 425, radius: 12, value: 200 },
-        { id: 'm5', x: 480, y: 105, radius: 12, value: 200 }
-      ],
-      obstacles: [
-        { x: 268, y: 195, width: 42, height: 145, kind: 'tangled_warp' },
-        { x: 650, y: 195, width: 42, height: 145, kind: 'tangled_warp' },
-        { x: 390, y: 376, width: 180, height: 34, kind: 'tangled_warp' }
       ]
     }
   ];

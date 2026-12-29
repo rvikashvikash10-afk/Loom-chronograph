@@ -979,23 +979,31 @@
     var vp = this.viewport;
     var frame = this.frame;
     var timing = snapshot.timing || {};
+    var lockText = snapshot.isLocked
+      ? 'LOCKED (' + (snapshot.transitionLock || 0).toFixed(2) + 's)'
+      : 'OPEN';
+    var historyText = (snapshot.stateHistory || []).slice(-4).join(' → ');
 
     var lines = [
-      'STATE    : ' + snapshot.state.toUpperCase(),
-      'FPS      : ' + snapshot.fps.toFixed(0),
-      'RAW DT   : ' + ((timing.rawDt || 0) * 1000).toFixed(2) + ' ms' + (timing.clamped ? ' [CLAMPED]' : ''),
-      'FIXED DT : ' + ((timing.fixedDt || 0) * 1000).toFixed(2) + ' ms  steps=' + (timing.steps || 0) + '  α=' + (timing.alpha || 0).toFixed(2),
-      'DPR      : ' + vp.dpr.toFixed(2) + 'x',
-      'VIEWPORT : ' + vp.cssWidth + '×' + vp.cssHeight + ' css (' + vp.backingWidth + '×' + vp.backingHeight + ' px)',
+      'STATE    : ' + snapshot.state + (snapshot.previousState ? ' (prev=' + snapshot.previousState + ')' : ''),
+      'TX LOCK  : ' + lockText,
+      'HISTORY  : ' + historyText,
+      'FPS      : ' + snapshot.fps.toFixed(0) + '  dt=' + ((timing.rawDt || 0) * 1000).toFixed(1) + 'ms' + (timing.clamped ? ' [CLAMP]' : ''),
+      'STEP     : ' + ((timing.fixedDt || 0) * 1000).toFixed(2) + 'ms  n=' + (timing.steps || 0) + '  α=' + (timing.alpha || 0).toFixed(2),
+      'DPR      : ' + vp.dpr.toFixed(2) + 'x  css=' + vp.cssWidth + '×' + vp.cssHeight + '  px=' + vp.backingWidth + '×' + vp.backingHeight,
       'FRAME    : ' + Math.round(frame.width) + '×' + Math.round(frame.height) + ' @ (' + Math.round(frame.x) + ',' + Math.round(frame.y) + ') scale=' + frame.scale.toFixed(2),
-      'WORLD    : ' + this.world.width + '×' + this.world.height + '  shuttle=(' + Math.round(snapshot.player.x) + ',' + Math.round(snapshot.player.y) + ')',
-      'POINTER  : (' + Math.round(snapshot.pointer.x) + ',' + Math.round(snapshot.pointer.y) + ')  rings=' + snapshot.remainingMarkers + '/' + snapshot.markers.length
+      'SHUTTLE  : (' + Math.round(snapshot.player.x) + ',' + Math.round(snapshot.player.y) + ')  rings=' + snapshot.remainingMarkers + '/' + snapshot.markers.length,
+      'TEST FSM : [F7] Win  [F8] Lose  (active play)'
     ];
+
+    if (snapshot.lastRejectedTransition) {
+      lines.push('REJECTED : ' + snapshot.lastRejectedTransition);
+    }
 
     var x = Math.round(frame.x + 14);
     var y = Math.round(frame.y + 14);
     var lineHeight = 16;
-    var boxW = Math.min(350, Math.max(220, frame.width - 28));
+    var boxW = Math.min(390, Math.max(240, frame.width - 28));
     var boxH = lines.length * lineHeight + 16;
 
     ctx.save();
