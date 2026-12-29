@@ -984,6 +984,9 @@
       var beatStep = Math.floor(nextPhase * beats);
       if (beatStep !== this.fx.lastBeatStep) {
         this.fx.lastBeatStep = beatStep;
+        if (this.audio && typeof this.audio.playMetronome === 'function') {
+          this.audio.playMetronome(beatStep === 0);
+        }
         this.fx.beatPulses.push({
           x: this.world.width * 0.5,
           y: 36,
@@ -1088,6 +1091,9 @@
         if (tangle.cooldown <= 0) {
           tangle.snareCount += 1;
           tangle.cooldown = 0.35;
+          if (this.audio && typeof this.audio.playTangleBuzz === 'function') {
+            this.audio.playTangleBuzz();
+          }
           if (tangle.snareCount >= 5) {
             this.triggerLose('Tangled warp snare limit exceeded (' + tangle.id + ')');
           }

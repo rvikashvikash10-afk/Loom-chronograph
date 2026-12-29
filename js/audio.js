@@ -114,7 +114,23 @@
       },
 
       playPickup: function () {
-        playTone({ frequency: 587, endFrequency: 880, duration: 0.11, type: 'sine', volume: 0.12 });
+        // Harmonic relay-lock chime (root + fifth + octave).
+        playTone({ frequency: 523.25, duration: 0.16, type: 'sine', volume: 0.11 });
+        playTone({ frequency: 783.99, duration: 0.2, type: 'triangle', volume: 0.08, delay: 0.03 });
+        playTone({ frequency: 1046.5, duration: 0.24, type: 'sine', volume: 0.07, delay: 0.06 });
+      },
+
+      playMetronome: function (isDownbeat) {
+        if (isDownbeat) {
+          playTone({ frequency: 920, endFrequency: 680, duration: 0.04, type: 'triangle', volume: 0.07 });
+        } else {
+          playTone({ frequency: 640, endFrequency: 480, duration: 0.035, type: 'sine', volume: 0.045 });
+        }
+      },
+
+      playTangleBuzz: function () {
+        playTone({ frequency: 115, endFrequency: 92, duration: 0.14, type: 'sawtooth', volume: 0.055 });
+        playTone({ frequency: 123, endFrequency: 98, duration: 0.14, type: 'triangle', volume: 0.045 });
       },
 
       playPause: function () {
@@ -122,7 +138,8 @@
       },
 
       playClick: function () {
-        playTone({ frequency: 520, duration: 0.05, type: 'square', volume: 0.05 });
+        // Soft wooden shuttle click.
+        playTone({ frequency: 280, endFrequency: 130, duration: 0.045, type: 'triangle', volume: 0.065 });
       },
 
       playLevelComplete: function () {
