@@ -1005,10 +1005,31 @@
       }
     }
 
-    // Tick warp tangle cooldowns.
+    // Tick warp tangle cooldowns and patrol movement across split lanes.
     for (var wt = 0; wt < this.warpTangles.length; wt += 1) {
-      if (this.warpTangles[wt].cooldown > 0) {
-        this.warpTangles[wt].cooldown = Math.max(0, this.warpTangles[wt].cooldown - dt);
+      var tangle = this.warpTangles[wt];
+      if (tangle.cooldown > 0) {
+        tangle.cooldown = Math.max(0, tangle.cooldown - dt);
+      }
+      if (tangle.vx) {
+        tangle.x += tangle.vx * dt;
+        if (tangle.x <= tangle.minX) {
+          tangle.x = tangle.minX;
+          tangle.vx = Math.abs(tangle.vx);
+        } else if (tangle.x + tangle.width >= tangle.maxX) {
+          tangle.x = tangle.maxX - tangle.width;
+          tangle.vx = -Math.abs(tangle.vx);
+        }
+      }
+      if (tangle.vy) {
+        tangle.y += tangle.vy * dt;
+        if (tangle.y <= tangle.minY) {
+          tangle.y = tangle.minY;
+          tangle.vy = Math.abs(tangle.vy);
+        } else if (tangle.y + tangle.height >= tangle.maxY) {
+          tangle.y = tangle.maxY - tangle.height;
+          tangle.vy = -Math.abs(tangle.vy);
+        }
       }
     }
 
