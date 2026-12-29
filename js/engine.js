@@ -127,6 +127,7 @@
       locked: false,
       lockTimer: 0,
       lastCommand: '',
+      lastResult: null,
       lastSubmittedAt: null,
       focus: null
     };
@@ -346,9 +347,147 @@
     this.inputBuffer.text = '';
     this.inputBuffer.locked = true;
     this.inputBuffer.lockTimer = 0.25;
+    this.inputBuffer.lastResult = this.executeCommand(cmd);
     if (this.audio) this.audio.playClick();
     this.emitHud();
     return true;
+  };
+
+  Engine.prototype.getTargetRelay = function () {
+    if (this.inputBuffer.focus && this.inputBuffer.focus.type === 'relay') {
+      for (var i = 0; i < this.relays.length; i += 1) {
+        if (this.relays[i].id === this.inputBuffer.focus.id) {
+          return this.relays[i];
+        }
+      }
+    }
+    for (var j = 0; j < this.relays.length; j += 1) {
+      if (!this.relays[j].synced) return this.relays[j];
+    }
+    return null;
+  };
+
+  Engine.prototype.syncRelay = function (relay, bonus) {
+    if (!relay || relay.synced) return false;
+    relay.synced = true;
+    relay.collected = true;
+    relay.lastSyncedAt = this.time;
+    this.score += (relay.value || 100) + (bonus || 0);
+
+    if (relay.chute === 'B') {
+      this.chuteThroughput.chuteB += 1;
+    } else {
+      this.chuteThroughput.chuteA += 1;
+    }
+    this.chuteThroughput.total = this.chuteThroughput.chuteA + this.chuteThroughput.chuteB;
+    this.chuteThroughput.balanceDelta = this.chuteThroughput.chuteA - this.chuteThroughput.chuteB;
+
+    if (this.audio) this.audio.playPickup();
+    if (this.getRemainingMarkers() === 0 && this.relays.length > 0) {
+      this.nextLevel();
+    }
+    return true;
+  };
+
+  Engine.prototype.executeCommand = function (rawCmd) {
+    var cmd = String(rawCmd || '').trim().toUpperCase();
+
+    // 1. Split lap-hand commands
+    if (cmd === 'SPLIT' || cmd === 'S') {
+      this.lapHand.splitLocked = !this.lapHand.splitLocked;
+      if (this.lapHand.splitLocked) {
+        this.lapHand.splitOffset = this.lapHand.phase;
+        this.lapHand.lastSplitTime = this.time;
+        return { ok: true, message: 'SPLIT LOCKED @ ' + this.lapHand.splitOffset.toFixed(2) };
+      }
+      return { ok: true, message: 'SPLIT RELEASED' };
+    }
+
+    if (cmd === 'RESET' || cmd === 'ZERO') {
+      this.lapHand.splitOffset = 0.5;
+      this.lapHand.splitLocked = false;
+      return { ok: true, message: 'LAP HAND RESET' };
+    }
+
+    // 2. Staggered relay nudge / phase-lock commands
+    if (cmd === 'NUDGE' || cmd === 'N+' || cmd === 'N-') {
+      var nudgeRelay = this.getTargetRelay();
+      if (!nudgeRelay) return { ok: false, message: 'NO RELAY TARGET' };
+      var delta = cmd === 'N-' ? -0.125 : 0.125;
+      nudgeRelay.phaseOffset = (nudgeRelay.phaseOffset + delta + 1) % 1;
+      return {
+        ok: true,
+        message: 'RELAY ' + nudgeRelay.beatIndex + ' φ=' + nudgeRelay.phaseOffset.toFixed(2)
+      };
+    }
+
+    if (cmd === 'SYNC' || cmd === 'LOCK' || cmd === 'BEAT') {
+      var targetRelay = this.getTargetRelay();
+      if (!targetRelay) return { ok: false, message: 'ALL RELAYS SYNCED' };
+      var phaseDiff = Math.abs(this.lapHand.phase - targetRelay.phaseOffset);
+      phaseDiff = Math.min(phaseDiff, 1 - phaseDiff);
+      var window = Math.max(targetRelay.syncWindow || 0.14, 0.22);
+
+      if (phaseDiff <= window) {
+        targetRelay.phaseOffset = this.lapHand.phase;
+        this.syncRelay(targetRelay, 50);
+        return { ok: true, message: 'RELAY ' + targetRelay.beatIndex + ' PHASE-LOCKED' };
+      }
+      // Pull relay closer to master beat if outside lock window.
+      targetRelay.phaseOffset = (targetRelay.phaseOffset + this.lapHand.phase) * 0.5 % 1;
+      return {
+        ok: false,
+        message: 'NUDGED RELAY ' + targetRelay.beatIndex + ' (Δφ=' + phaseDiff.toFixed(2) + ')'
+      };
+    }
+
+    // 3. Chute routing & supply balance commands
+    if (cmd === 'CHUTE A' || cmd === 'A' || cmd === 'LEFT' || cmd === 'ROUTE A') {
+      var relayA = this.getTargetRelay();
+      if (relayA) {
+        relayA.chute = 'A';
+        return { ok: true, message: 'RELAY ' + relayA.beatIndex + ' -> CHUTE A' };
+      }
+      if (this.chuteThroughput.chuteB > 0) {
+        this.chuteThroughput.chuteB -= 1;
+        this.chuteThroughput.chuteA += 1;
+        this.chuteThroughput.balanceDelta = this.chuteThroughput.chuteA - this.chuteThroughput.chuteB;
+        return { ok: true, message: 'ROUTED 1 -> CHUTE A' };
+      }
+      return { ok: false, message: 'CHUTE A READY' };
+    }
+
+    if (cmd === 'CHUTE B' || cmd === 'B' || cmd === 'RIGHT' || cmd === 'ROUTE B') {
+      var relayB = this.getTargetRelay();
+      if (relayB) {
+        relayB.chute = 'B';
+        return { ok: true, message: 'RELAY ' + relayB.beatIndex + ' -> CHUTE B' };
+      }
+      if (this.chuteThroughput.chuteA > 0) {
+        this.chuteThroughput.chuteA -= 1;
+        this.chuteThroughput.chuteB += 1;
+        this.chuteThroughput.balanceDelta = this.chuteThroughput.chuteA - this.chuteThroughput.chuteB;
+        return { ok: true, message: 'ROUTED 1 -> CHUTE B' };
+      }
+      return { ok: false, message: 'CHUTE B READY' };
+    }
+
+    if (cmd === 'BALANCE' || cmd === 'BAL') {
+      var tp = this.chuteThroughput;
+      if (tp.balanceDelta > 0) {
+        tp.chuteA -= 1;
+        tp.chuteB += 1;
+      } else if (tp.balanceDelta < 0) {
+        tp.chuteB -= 1;
+        tp.chuteA += 1;
+      } else {
+        return { ok: true, message: 'CHUTES BALANCED (Δ=0)' };
+      }
+      tp.balanceDelta = tp.chuteA - tp.chuteB;
+      return { ok: true, message: 'BALANCED CHUTES (Δ=' + tp.balanceDelta + ')' };
+    }
+
+    return { ok: false, message: 'UNKNOWN CMD: ' + cmd };
   };
 
   Engine.prototype.handleResize = function () {
@@ -754,21 +893,8 @@
       var dy = this.player.y - m.y;
       var hitDist = this.player.radius + m.radius;
       if (dx * dx + dy * dy <= hitDist * hitDist) {
-        m.collected = true;
-        m.synced = true;
-        m.lastSyncedAt = this.time;
-        this.score += m.value;
-
-        if (m.chute === 'B') {
-          this.chuteThroughput.chuteB += 1;
-        } else {
-          this.chuteThroughput.chuteA += 1;
-        }
-        this.chuteThroughput.total = this.chuteThroughput.chuteA + this.chuteThroughput.chuteB;
-        this.chuteThroughput.balanceDelta = this.chuteThroughput.chuteA - this.chuteThroughput.chuteB;
-
+        this.syncRelay(m, 0);
         pickedAny = true;
-        if (this.audio) this.audio.playPickup();
       }
     }
 

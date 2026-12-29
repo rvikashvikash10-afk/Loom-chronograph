@@ -125,9 +125,11 @@
         commandText.textContent = snapshot.inputBuffer.text || 'TYPE...';
         commandText.classList.toggle('is-empty', !snapshot.inputBuffer.text);
         commandLock.hidden = !snapshot.inputBuffer.locked;
-        commandFocus.textContent = snapshot.inputBuffer.focus
-          ? 'FOCUS: ' + snapshot.inputBuffer.focus.label
-          : 'NO FOCUS';
+        commandFocus.textContent = snapshot.inputBuffer.lastResult
+          ? snapshot.inputBuffer.lastResult.message
+          : snapshot.inputBuffer.focus
+            ? 'FOCUS: ' + snapshot.inputBuffer.focus.label
+            : 'NO FOCUS';
       }
     }
 

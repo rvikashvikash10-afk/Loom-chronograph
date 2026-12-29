@@ -355,6 +355,10 @@
       this.drawFocusHighlight(ctx, snapshot.inputBuffer.focus, snapshot.time, pal);
     }
 
+    if (snapshot.lapHand) {
+      this.drawLapHandDial(ctx, snapshot.lapHand, pal);
+    }
+
     if (snapshot.player) {
       var renderPlayer = {
         x: typeof snapshot.player.prevX === 'number'
@@ -977,6 +981,48 @@
     bot.addColorStop(1, 'rgba(30, 18, 9, 0.22)');
     ctx.fillStyle = bot;
     ctx.fillRect(0, h - 14, w, 14);
+  };
+
+  Renderer.prototype.drawLapHandDial = function (ctx, lapHand, pal) {
+    var cx = this.world.width * 0.5;
+    var cy = 36;
+    var r = 16;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    ctx.fillStyle = 'rgba(28, 19, 13, 0.78)';
+    ctx.strokeStyle = lapHand.splitLocked ? pal.brass.bright : pal.brass.mid;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Split lap-hand (indigo/copper)
+    var splitAngle = lapHand.splitPhase * Math.PI * 2 - Math.PI * 0.5;
+    ctx.strokeStyle = pal.leftChute.bright;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(splitAngle) * (r - 4), Math.sin(splitAngle) * (r - 4));
+    ctx.stroke();
+
+    // Master beat hand (brass cream)
+    var masterAngle = lapHand.phase * Math.PI * 2 - Math.PI * 0.5;
+    ctx.strokeStyle = pal.brass.cream;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(masterAngle) * (r - 3), Math.sin(masterAngle) * (r - 3));
+    ctx.stroke();
+
+    ctx.fillStyle = pal.brass.bright;
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
   };
 
   Renderer.prototype.drawFocusHighlight = function (ctx, focus, time, pal) {
