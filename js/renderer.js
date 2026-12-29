@@ -354,6 +354,10 @@
       this.drawShuttleTrails(ctx, snapshot.fx.trails, pal);
     }
 
+    if (snapshot.level && snapshot.level.guides) {
+      this.drawGuidedCues(ctx, snapshot.level.guides, pal);
+    }
+
     if (snapshot.markers) {
       this.drawRelayBeatRings(ctx, snapshot.markers, snapshot.time, pal);
     }
@@ -1010,6 +1014,27 @@
     bot.addColorStop(1, 'rgba(30, 18, 9, 0.22)');
     ctx.fillStyle = bot;
     ctx.fillRect(0, h - 14, w, 14);
+  };
+
+  Renderer.prototype.drawGuidedCues = function (ctx, guides, pal) {
+    ctx.save();
+    ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (var i = 0; i < guides.length; i += 1) {
+      var g = guides[i];
+      var w = Math.max(180, g.text.length * 6.4 + 18);
+      ctx.fillStyle = 'rgba(244, 235, 216, 0.84)';
+      ctx.strokeStyle = 'rgba(95, 62, 40, 0.35)';
+      ctx.lineWidth = 1;
+      this.pathRoundedRect(ctx, g.x - w * 0.5, g.y - 11, w, 22, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = pal.linen.ink;
+      ctx.fillText(g.text, g.x, g.y + 0.5);
+    }
+    ctx.restore();
   };
 
   Renderer.prototype.drawMasterBeatPulses = function (ctx, pulses, pal) {

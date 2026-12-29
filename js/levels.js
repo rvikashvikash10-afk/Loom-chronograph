@@ -221,28 +221,28 @@
   var LEVEL_DEFINITIONS = [
     {
       id: 'level-1',
-      name: 'Loft 01 — Morning Linen',
-      introSubtitle: 'Clear all three staggered relay beat rings to advance to Loft 02.',
+      name: 'Loft 01 — Introductory Loom',
+      introSubtitle: 'Two-node chronograph: sync both staggered relays onto the master beat.',
       theme: makeTheme({
         linenLight: '#f4ebd8',
         linenMid: '#e8dac0',
         linenShade: '#d4c2a0'
       }),
       playerSpawn: { x: 480, y: 270, radius: 16, speed: 280 },
-      lapHand: { phase: 0, splitOffset: 0.5, bpm: 64, beatsPerLap: 4 },
-      chuteThroughput: { chuteA: 0, chuteB: 0, maxImbalance: 3, targetTotal: 3 },
+      lapHand: { phase: 0, splitOffset: 0.5, bpm: 60, beatsPerLap: 4 },
+      chuteThroughput: { chuteA: 0, chuteB: 0, maxImbalance: 2, targetTotal: 2 },
       shuttleWefts: [
-        { id: 'w1', lane: 0, chute: 'A', x: 78, y: 170, length: 52, progress: 0 },
-        { id: 'w2', lane: 1, chute: 'B', x: 882, y: 410, length: 52, progress: 0 }
+        { id: 'w1', lane: 0, chute: 'A', x: 78, y: 270, length: 52, progress: 0 },
+        { id: 'w2', lane: 1, chute: 'B', x: 882, y: 270, length: 52, progress: 0 }
       ],
       relays: [
-        { id: 'm1', beatIndex: 0, synced: false, chute: 'A', x: 240, y: 170, radius: 12, value: 100 },
-        { id: 'm2', beatIndex: 1, synced: false, chute: 'B', x: 720, y: 170, radius: 12, value: 100 },
-        { id: 'm3', beatIndex: 2, synced: false, chute: 'A', x: 480, y: 410, radius: 12, value: 100 }
+        { id: 'm1', beatIndex: 0, synced: false, chute: 'A', phaseOffset: 0, x: 260, y: 270, radius: 13, value: 100 },
+        { id: 'm2', beatIndex: 1, synced: false, chute: 'B', phaseOffset: 0.5, x: 700, y: 270, radius: 13, value: 100 }
       ],
-      warpTangles: [
-        { id: 't1', x: 205, y: 318, width: 120, height: 34, kind: 'tangled_warp', severity: 0.5 },
-        { id: 't2', x: 635, y: 318, width: 120, height: 34, kind: 'tangled_warp', severity: 0.5 }
+      warpTangles: [],
+      guides: [
+        { x: 260, y: 214, text: '1. CLICK RELAY · TYPE "LOCK" OR "SYNC"' },
+        { x: 700, y: 214, text: '2. TYPE "NUDGE" · "SPLIT" · "BALANCE"' }
       ]
     },
     {
